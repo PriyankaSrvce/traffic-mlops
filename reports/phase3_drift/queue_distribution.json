@@ -1,0 +1,13 @@
+{
+  "rows": 192432,
+  "no_queue_pct": 97.37,
+  "short_queue_pct": 1.61,
+  "long_queue_pct": 1.02,
+  "source": "queue_training_labels_v2.csv",
+  "source_sha256": "177130ea8b0622fd0575d9b2cb3a4c899a522a6e4fb3f02242defefb82fd93c4",
+  "test_seeds": [
+    123,
+    31415
+  ],
+  "short_queue_max_m": 10.0
+}

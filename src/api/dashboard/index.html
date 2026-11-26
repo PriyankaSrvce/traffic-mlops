@@ -1,313 +1,1089 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Traffic MLOps Dashboard</title>
-<style>
-:root{
-  color-scheme:light;
-  --page:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;
-  --grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);
-  --s1:#2a78d6;--s2:#eb6834;
-  --good:#0ca30c;--warn:#fab219;--serious:#ec835a;--crit:#d03b3b;--goodtext:#006300;
-  --chip:#f0efea;
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;
-  --grid:#2c2c2a;--axis:#383835;--border:rgba(255,255,255,.10);--s1:#3987e5;--s2:#d95926;--goodtext:#0ca30c;--chip:#262624;}}
-:root[data-theme="dark"]{color-scheme:dark;--page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;
-  --grid:#2c2c2a;--axis:#383835;--border:rgba(255,255,255,.10);--s1:#3987e5;--s2:#d95926;--goodtext:#0ca30c;--chip:#262624;}
-*{box-sizing:border-box}
-body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-a{color:var(--s1)}
-.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
-header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:8px}
-h1{font-size:22px;margin:0}
-h2{font-size:17px;margin:0 0 4px}
-.sub{color:var(--ink2);margin:0 0 18px;font-size:14px}
-.note{color:var(--ink2);font-size:13px;margin:4px 0 12px}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 18px}
-nav a{font-size:13px;text-decoration:none;color:var(--ink2);background:var(--chip);padding:4px 10px;border-radius:999px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:16px}
-.grid{display:grid;gap:12px}
-.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.kpi .v{font-size:26px;font-weight:650;letter-spacing:-.01em}
-.kpi .l{color:var(--ink2);font-size:13px}
-.kpi .d{font-size:12px;color:var(--muted)}
-.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 10px;border-radius:999px;background:var(--chip);color:var(--ink)}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none}
-.st-ok .dot,.dot.ok{background:var(--good)} .st-warn .dot,.dot.warn{background:var(--warn)}
-.st-alert .dot,.dot.alert{background:var(--crit)} .st-info .dot,.dot.info{background:var(--serious)}
-code,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
-.pipeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;counter-reset:st}
-.stage{border:1px solid var(--border);border-radius:10px;padding:10px 12px;position:relative;background:var(--page)}
-.stage:before{counter-increment:st;content:counter(st);position:absolute;top:8px;right:10px;color:var(--muted);font-size:12px}
-.stage b{display:block;font-size:14px}
-.stage .tool{font-size:12px;color:var(--ink2)}
-.stage .det{font-size:12px;color:var(--ink2);margin-top:6px}
-.loop{margin-top:10px;font-size:13px;color:var(--ink2);border-left:3px solid var(--s1);padding-left:10px}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
-th{color:var(--ink2);font-weight:600;font-size:12.5px}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.tscroll{overflow-x:auto}
-.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
-.chart{width:100%;height:auto;display:block}
-.chart text{fill:var(--ink2);font-size:11px}
-.chart .lbl{fill:var(--ink);font-size:11.5px}
-.chart .gl{stroke:var(--grid);stroke-width:1}
-.chart .base{stroke:var(--axis);stroke-width:1}
-.chart .thr{stroke-width:1.5;stroke-dasharray:4 3}
-.chart rect.hit{fill:transparent}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin:4px 0 6px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-#tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 9px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.15);display:none;z-index:9;max-width:280px}
-.tl{list-style:none;margin:0;padding:0}
-.tl li{display:grid;grid-template-columns:22px 1fr;gap:8px;padding:10px 0;border-bottom:1px solid var(--grid)}
-.tl .ttl{font-weight:600}
-.tl .meta{font-size:12.5px;color:var(--ink2)}
-.badge{font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--chip);margin-left:6px;white-space:nowrap}
-button{font:inherit;font-size:14px;padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:var(--s1);color:#fff;cursor:pointer}
-button.ghost{background:var(--chip);color:var(--ink)}
-pre{background:var(--page);border:1px solid var(--border);border-radius:8px;padding:10px;overflow-x:auto;font-size:12px;margin:8px 0 0}
-.muted{color:var(--muted)}
-footer{color:var(--muted);font-size:12.5px;margin-top:20px}
-@media (max-width:560px){.kpi .v{font-size:22px}h1{font-size:19px}}
-</style>
-</head>
-<body>
-<div class="wrap">
-<header>
-  <h1>AI-Driven Adaptive Traffic Management · MLOps Dashboard</h1>
-  <span id="live" class="pill"><span class="dot"></span><span>Checking live API…</span></span>
-</header>
-<p class="sub">60-second queue-length prediction on an OSM-derived Bengaluru corridor (SUMO digital twin). Live values come from this API; experiment values come from versioned reports in the repository.</p>
-<nav>
-  <a href="#pipeline">Pipeline</a><a href="#drift">Drift monitoring</a><a href="#versions">Model versions</a>
-  <a href="#retrain">Retraining</a><a href="#observability">Logging &amp; metrics</a><a href="#cicd">CI/CD</a><a href="#predict">Live prediction</a><a href="#governance">Governance</a>
-</nav>
-
-<section class="grid kpis" id="kpis"></section>
-
-<section class="card" id="pipeline">
-  <h2>End-to-end MLOps pipeline</h2>
-  <p class="note">Every stage below exists in the repository and was run; status reflects the last verified execution.</p>
-  <div class="pipeline" id="stages"></div>
-  <div class="loop" id="loop"></div>
-</section>
-
-<section class="card" id="drift">
-  <h2>Data &amp; model drift monitoring</h2>
-  <p class="note" id="drift-note"></p>
-  <div class="grid two">
-    <div>
-      <b style="font-size:14px">Data drift: worst feature PSI per batch</b>
-      <div class="legend"><span><i style="background:var(--s1)"></i>worst PSI</span><span>dashed: watch 0.10 · alert 0.25</span></div>
-      <div id="psi-chart"></div>
-    </div>
-    <div>
-      <b style="font-size:14px">Performance drift: MAE per batch (metres)</b>
-      <div class="legend"><span><i style="background:var(--s1)"></i>model</span><span><i style="background:var(--s2)"></i>persistence baseline</span><span>dashed: approved MAE +25 % alert line</span></div>
-      <div id="mae-chart"></div>
-    </div>
-  </div>
-  <div class="tscroll" style="margin-top:12px"><table id="drift-table"></table></div>
-  <h2 style="margin-top:20px;font-size:15px">Evidently reports (independent check)</h2>
-  <p class="note" id="ev-note"></p>
-  <div class="tscroll"><table id="ev-table"></table></div>
-</section>
-
-<section class="card" id="versions">
-  <h2>Model versions &amp; registry</h2>
-  <p class="note">Each version is identified by the SHA-256 of its exact bytes. The API refuses to load a file whose hash differs from the approved one, so the deployed model is always traceable to one Metaflow run and one dataset.</p>
-  <ul class="tl" id="timeline"></ul>
-</section>
-
-<section class="card" id="retrain">
-  <h2>Retraining after drift (v1 vs v2)</h2>
-  <p class="note" id="retrain-note"></p>
-  <div class="legend" id="retrain-legend"></div>
-  <div id="retrain-chart" style="max-width:820px"></div>
-  <div class="tscroll"><table id="retrain-table"></table></div>
-  <div class="loop" id="trigger-note"></div>
-  <h2 style="margin-top:20px;font-size:15px">After redeployment: the same drift check with the new production model</h2>
-  <p class="note" id="post-note"></p>
-  <div class="tscroll"><table id="post-table"></table></div>
-</section>
-
-<section class="card" id="observability">
-  <h2>Logging, metrics and feedback</h2>
-  <p class="note">The API writes a log line for every prediction and exposes Prometheus metrics. A Grafana dashboard (run locally with <code>monitoring/docker-compose.yml</code>) charts them live.</p>
-  <div class="grid kpis" id="obs-kpis"></div>
-  <pre id="obs-sample" class="muted">Loading live metrics…</pre>
-</section>
-
-<section class="card" id="cicd">
-  <h2>CI/CD: GitHub Actions (live)</h2>
-  <p class="note">Every push and pull request runs the test suite, Metaflow graph checks and a Docker build. Deployment to Render is a separate, manually approved job.</p>
-  <div class="tscroll"><table id="ci-table"><tr><td class="muted">Loading workflow runs from GitHub…</td></tr></table></div>
-</section>
-
-<section class="card" id="predict">
-  <h2>Live prediction</h2>
-  <p class="note">Sends one recorded held-out observation to <code>POST /api/v1/predict</code> on this server.</p>
-  <button id="predict-btn">Run prediction</button>
-  <pre id="predict-out" class="muted">No request sent yet.</pre>
-</section>
-
-<section class="card" id="governance">
-  <h2>Governance controls</h2>
-  <p class="note">What is controlled, where the evidence is, and why the control exists. Full framework: <a id="gov-link" href="#">docs/GOVERNANCE.md</a>.</p>
-  <div class="tscroll"><table id="gov-table"></table></div>
-</section>
-
-<footer id="footer"></footer>
-</div>
-<div id="tip"></div>
-
-<script>
-const $=s=>document.querySelector(s);
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const f4=x=>x==null?"–":Number(x).toFixed(4);
-const pct=x=>x==null?"–":(x>0?"+":"")+(x*100).toFixed(0)+"%";
-const lvl={OK:"ok",WATCH:"warn",ALERT:"alert"};
-const actionCls={"NO ACTION":"ok","MONITOR CLOSELY":"warn","INVESTIGATE DATA PIPELINE":"info","RETRAINING RECOMMENDED":"alert"};
-const tip=$("#tip");
-function bindTips(root){root.querySelectorAll("[data-tip]").forEach(el=>{
-  el.addEventListener("mousemove",e=>{tip.innerHTML=el.dataset.tip;tip.style.display="block";
-    const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8);tip.style.left=x+"px";tip.style.top=(e.clientY+14)+"px";});
-  el.addEventListener("mouseleave",()=>tip.style.display="none");});}
-
-/* Horizontal bar chart: rows=[{label, values:[{v,cls,tip}]}], thresholds=[{v,color,label}] */
-function hbar(el,rows,{max,thresholds=[],fmt=f4,W=520,lw=130}){
-  const rh=rows[0].values.length>1?34:26,gap=12,top=8,H=top+rows.length*(rh+gap)+22;
-  const x=v=>lw+(W-lw-40)*Math.min(v,max)/max;
-  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">`;
-  for(let i=0;i<=4;i++){const v=max*i/4,xx=x(v);s+=`<line class="gl" x1="${xx}" x2="${xx}" y1="${top}" y2="${H-20}"/><text x="${xx}" y="${H-6}" text-anchor="middle">${fmt(v).replace(/0+$/,"").replace(/\.$/,"")||0}</text>`;}
-  rows.forEach((r,i)=>{const y=top+i*(rh+gap);s+=`<text class="lbl" x="${lw-8}" y="${y+rh/2+4}" text-anchor="end">${esc(r.label)}</text>`;
-    const bh=(rh-2*(r.values.length-1))/r.values.length;
-    r.values.forEach((d,j)=>{const by=y+j*(bh+2),w=Math.max(2,x(d.v)-lw);
-      s+=`<path d="M${lw} ${by}h${w-4}a4 4 0 0 1 4 4v${bh-8}a4 4 0 0 1 -4 4h-${w-4}z" fill="var(${d.color})"/>`;
-      s+=`<text x="${lw+w+4}" y="${by+bh/2+4}">${fmt(d.v)}</text>`;
-      s+=`<rect class="hit" x="${lw}" y="${by-1}" width="${W-lw}" height="${bh+2}" data-tip="${esc(d.tip)}"/>`;});});
-  s+=`<line class="base" x1="${lw}" x2="${lw}" y1="${top}" y2="${H-20}"/>`;
-  thresholds.forEach(t=>{const xx=x(t.v);s+=`<line class="thr" x1="${xx}" x2="${xx}" y1="${top-4}" y2="${H-20}" stroke="var(${t.color})"/>`;});
-  el.innerHTML=s+"</svg>";bindTips(el);}
-
-async function getJSON(u,opt){const r=await fetch(u,opt);if(!r.ok)throw new Error(r.status);return r.json();}
-
-async function liveStatus(){
-  const el=$("#live");
-  try{const h=await getJSON("/api/v1/health");const m=await getJSON("/api/v1/model-info");
-    el.className="pill st-ok";el.innerHTML=`<span class="dot"></span><span>API live · model <span class="mono">${esc(m.model_sha256.slice(0,8))}</span></span>`;
-    return m;}catch(e){el.className="pill st-alert";el.innerHTML=`<span class="dot"></span><span>API model not loaded</span>`;return null;}}
-
-function render(D,model){
-  const prod=D.versions.find(v=>v.stage==="production");
-  const lastDrift=D.drift.batches[D.drift.batches.length-1];
-  const k=[
-    {l:"Served model",v:model?model.model_sha256.slice(0,8):"–",d:model?"live SHA-256 from /model-info":"API not reachable"},
-    {l:"Test MAE vs baseline",v:f4(D.performance.test_mae),d:`persistence ${f4(D.performance.persistence_test_mae)} · ${D.performance.improvement_pct}% better`},
-    {l:"Training data",v:D.performance.rows.toLocaleString(),d:`rows from ${D.performance.runs} SUMO runs`},
-    {l:"Drift batches checked",v:D.drift.batches.length,d:`${D.drift.batches.filter(b=>b.action!=="NO ACTION").length} raised an action`},
-    {l:"Unit tests",v:D.quality.tests,d:"run on every push (CI)"},
-  ];
-  $("#kpis").innerHTML=k.map(x=>`<div class="card kpi" style="margin:0"><div class="l">${esc(x.l)}</div><div class="v mono" style="font-family:inherit">${esc(x.v)}</div><div class="d">${esc(x.d)}</div></div>`).join("");
-
-  $("#stages").innerHTML=D.pipeline.map(s=>`<div class="stage"><b>${esc(s.stage)}</b><div class="tool">${esc(s.tool)}</div>
-    <div class="pill st-${s.status==="verified"?"ok":s.status==="manual gate"?"warn":"info"}" style="margin-top:6px;font-size:11.5px;padding:2px 8px"><span class="dot"></span>${esc(s.status)}</div>
-    <div class="det">${esc(s.detail)}</div></div>`).join("");
-  $("#loop").innerHTML=esc(D.pipeline_loop);
-
-  const P=D.drift.policy;
-  $("#drift-note").innerHTML=`Each batch was scored by the model in production at the time (<span class="mono">${esc(D.drift.model_sha256.slice(0,8))}</span>) against the training reference. PSI is computed on all rows and on occupied lanes, because ~97&nbsp;% of rows are empty lanes. Policy: PSI ≥ ${P.psi_watch} watch, ≥ ${P.psi_alert} alert; performance alert if MAE is more than ${P.mae_degradation_alert*100}% above the approved ${f4(D.drift.approved_test_mae_m)} m or the model no longer beats persistence by 5&nbsp;%.`;
-  const B=D.drift.batches;
-  hbar($("#psi-chart"),B.map(b=>({label:b.label,values:[{v:b.worst_psi,color:"--s1",tip:`<b>${esc(b.label)}</b><br>worst: ${esc(b.worst_feature)}<br>PSI ${b.worst_psi.toFixed(3)} → ${b.data_drift_level}`}]})),
-    {max:Math.max(0.3,...B.map(b=>b.worst_psi))*1.05,fmt:v=>v.toFixed(2),thresholds:[{v:P.psi_watch,color:"--warn"},{v:P.psi_alert,color:"--crit"}]});
-  hbar($("#mae-chart"),B.map(b=>({label:b.label,values:[
-      {v:b.model_mae,color:"--s1",tip:`<b>${esc(b.label)}</b><br>model MAE ${f4(b.model_mae)} m (${pct(b.mae_change_vs_approved)} vs approved)`},
-      {v:b.persistence_mae,color:"--s2",tip:`<b>${esc(b.label)}</b><br>persistence MAE ${f4(b.persistence_mae)} m`}]})),
-    {max:Math.max(...B.map(b=>Math.max(b.model_mae,b.persistence_mae)))*1.1,fmt:v=>v.toFixed(3),thresholds:[{v:D.drift.approved_test_mae_m*(1+P.mae_degradation_alert),color:"--crit"}]});
-  $("#drift-table").innerHTML=`<tr><th>Batch</th><th>What changed</th><th class="num">Rows</th><th>Worst feature</th><th class="num">PSI</th><th class="num">MAE</th><th class="num">vs approved</th><th>Data</th><th>Perf.</th><th>Action</th></tr>`+
-    B.map(b=>`<tr><td><b>${esc(b.label)}</b></td><td>${esc(b.description)}</td><td class="num">${b.rows.toLocaleString()}</td><td class="mono">${esc(b.worst_feature)}</td><td class="num">${b.worst_psi.toFixed(3)}</td><td class="num">${f4(b.model_mae)}</td><td class="num">${pct(b.mae_change_vs_approved)}</td>
-    <td><span class="pill st-${lvl[b.data_drift_level]}"><span class="dot"></span>${b.data_drift_level}</span></td><td><span class="pill st-${lvl[b.performance_drift_level]}"><span class="dot"></span>${b.performance_drift_level}</span></td>
-    <td><span class="pill st-${actionCls[b.action]}"><span class="dot"></span>${esc(b.action)}</span></td></tr>`).join("");
-
-  const E=D.evidently;
-  if(E){
-    $("#ev-note").innerHTML=`${esc(E.tool)}, default drift test per column. Reference: ${esc(E.reference)}. On all rows Evidently sees no drift for the surges; on occupied lanes it flags the same features as our PSI check. Evidently's dataset-level flag needs 50&nbsp;% of columns to drift (3 of 8 drifted under the surge), so our policy acts on column-level results. MAE here covers balanced-mix rows only, so the sensor-fault value differs slightly from the table above.`;
-    $("#ev-table").innerHTML=`<tr><th>Batch</th><th>Drifted columns (all rows)</th><th>Drifted columns (occupied lanes) and score</th><th class="num">MAE</th><th>Full report</th></tr>`+
-      E.batches.map(b=>`<tr><td><b>${esc(b.label)}</b></td><td>${b.all_rows_drifted.length?esc(b.all_rows_drifted.join(", ")):"none"}</td>
-      <td>${b.occupied_drifted.length?Object.entries(b.occupied_scores).map(([c,v])=>`<span class="mono">${esc(c)}</span> ${v}`).join(" · "):"none"}</td>
-      <td class="num">${f4(b.mae_m)}</td><td><a href="${esc(b.report)}" target="_blank" rel="noopener">Open Evidently report</a></td></tr>`).join("");
-  }
-  const T=D.retraining_trigger;
-  if(T){
-    $("#trigger-note").innerHTML=`<b>Automatic trigger:</b> decision <span class="mono">${esc(T.decision)}</span> for ${esc(T.performance_alert_batches.join(", ")||"no batch")}`+
-      (T.pipeline_investigation_batches.length?`; ${esc(T.pipeline_investigation_batches.join(", "))} sent to pipeline investigation instead (no retraining)`:"")+
-      (T.executed&&T.candidate?`. The trigger launched Metaflow and the run produced model <span class="mono">${esc(T.candidate.model_sha256.slice(0,8))}</span> (${esc(T.candidate.validation_status)} the quality gate).`:".");
-  }
-  const PD=D.post_deployment;
-  if(PD){
-    $("#post-note").innerHTML=`Same batches, re-scored by <span class="mono">${esc(PD.model_sha256.slice(0,8))}</span> (before: <span class="mono">${esc(PD.before_model_sha256.slice(0,8))}</span>). "Share of baseline error" = model MAE ÷ persistence MAE; lower is better. The new model keeps the same share (about 0.76) in normal and surge traffic, where the old model had slipped to 0.88 on surge 600. The surge batches still exceed the +25&nbsp;% line against the approved MAE (${f4(PD.approved_test_mae_m)} m) because surge traffic is harder for every predictor; this is a known limit of an absolute-error threshold and is kept visible, not hidden.`;
-    $("#post-table").innerHTML=`<tr><th>Batch</th><th class="num">MAE before</th><th class="num">MAE after</th><th class="num">Change</th><th class="num">Share of baseline error, before</th><th class="num">after</th><th>Action with new model</th></tr>`+
-      PD.rows.map(r=>`<tr><td><b>${esc(r.label)}</b></td><td class="num">${f4(r.mae_before)}</td><td class="num">${f4(r.mae_after)}</td><td class="num">${pct(r.mae_after/r.mae_before-1)}</td>
-      <td class="num">${r.skill_before.toFixed(2)}</td><td class="num">${r.skill_after.toFixed(2)}</td>
-      <td><span class="pill st-${actionCls[r.action]}"><span class="dot"></span>${esc(r.action)}</span></td></tr>`).join("");
-  }
-  const stageCls={production:"ok",candidate:"warn",approved:"ok",archived:"",rejected:"alert",superseded:""};
-  const rollback=D.versions.find(v=>v.rollback_target);
-  $("#timeline").innerHTML=D.versions.map(v=>`<li><span class="dot ${stageCls[v.stage]||""}" style="margin-top:6px"></span><div>
-    <div class="ttl">${esc(v.name)}<span class="badge">${esc(v.stage)}</span>${model&&model.model_sha256===v.sha256?'<span class="badge">serving now</span>':""}${rollback&&rollback.sha256===v.sha256?'<span class="badge">rollback target</span>':""}</div>
-    <div class="meta mono">sha256 ${esc(v.sha256.slice(0,16))}… · ${esc(v.source)}</div>
-    <div class="meta">${v.test_mae!=null?`test MAE ${f4(v.test_mae)} m · `:""}${esc(v.date)} · ${esc(v.reason)}</div></div></li>`).join("");
-
-  const R=D.retraining;
-  $("#retrain-note").innerHTML=esc(R.summary);
-  $("#retrain-legend").innerHTML=R.models.map((m,i)=>`<span><i style="background:var(--s${i+1})"></i>${esc(m)}</span>`).join("");
-  if(R.rows.length){
-    hbar($("#retrain-chart"),R.rows.map(r=>({label:r.label,values:r.mae.map((v,i)=>({v,color:`--s${i+1}`,tip:`<b>${esc(r.label)}</b><br>${esc(R.models[i])}: MAE ${f4(v)} m`}))})),
-      {max:Math.max(...R.rows.flatMap(r=>r.mae))*1.15,fmt:v=>v.toFixed(3),W:760,lw:230});
-    $("#retrain-table").innerHTML=`<tr><th>Evaluation set</th>${R.models.map(m=>`<th class="num">${esc(m)} MAE</th>`).join("")}<th class="num">Persistence MAE</th><th class="num">Change</th></tr>`+
-      R.rows.map(r=>`<tr><td>${esc(r.label)}</td>${r.mae.map(v=>`<td class="num">${f4(v)}</td>`).join("")}<td class="num">${f4(r.persistence)}</td><td class="num">${pct(r.mae[1]/r.mae[0]-1)}</td></tr>`).join("");
-  }
-  $("#gov-link").href=D.links.governance;
-  $("#gov-table").innerHTML=`<tr><th>Area</th><th>Control</th><th>Evidence</th><th>Why it matters</th></tr>`+
-    D.governance.map(g=>`<tr><td><b>${esc(g.area)}</b></td><td>${esc(g.control)}</td><td>${esc(g.evidence)}</td><td>${esc(g.why)}</td></tr>`).join("");
-  $("#footer").innerHTML=`Data snapshot ${esc(D.generated_utc)} · Limitations: ${esc(D.limitations)} · <a href="${esc(D.links.repo)}">Repository</a> · <a href="/docs">API docs</a>`;
-}
-
-async function observability(){
-  try{
-    const text=await (await fetch("/metrics")).text();
-    const val=n=>{const l=text.split("\n").find(x=>x.startsWith(n));return l?Number(l.split(" ").pop()):null;};
-    const k=[["Predictions served (this instance)",val("queue_predictions_total")],["Feedback records",val("queue_feedback_total")],
-             ["Predictions rejected by output checks",val("queue_prediction_failures_total")],["Model loaded",val("queue_model_loaded")===1?"yes":"no"]];
-    $("#obs-kpis").innerHTML=k.map(([l,v])=>`<div class="card kpi" style="margin:0"><div class="l">${esc(l)}</div><div class="v">${esc(v??"–")}</div></div>`).join("");
-    $("#obs-sample").className="";
-    $("#obs-sample").textContent="Sample of GET /metrics (Prometheus format):\n"+text.split("\n").filter(l=>/^queue_(model_info|predictions_total|feedback_total|drift_worst_psi|api_requests_total)/.test(l)).slice(0,12).join("\n");
-  }catch(e){$("#obs-sample").textContent="Metrics endpoint not reachable: "+e.message;}}
-
-async function ci(repo){
-  const t=$("#ci-table");
-  try{const d=await getJSON(`https://api.github.com/repos/${repo}/actions/runs?per_page=8`);
-    t.innerHTML=`<tr><th>Workflow</th><th>Trigger</th><th>Branch</th><th>Result</th><th>When</th></tr>`+d.workflow_runs.map(r=>{
-      const c=r.conclusion==="success"?"ok":r.conclusion?"alert":"warn";
-      return `<tr><td><a href="${esc(r.html_url)}">${esc(r.name)} #${r.run_number}</a></td><td>${esc(r.event)}</td><td class="mono">${esc(r.head_branch)}</td>
-      <td><span class="pill st-${c}"><span class="dot"></span>${esc(r.conclusion||r.status)}</span></td><td>${new Date(r.created_at).toLocaleString()}</td></tr>`}).join("");
-  }catch(e){t.innerHTML=`<tr><td>GitHub API not reachable from this browser. <a href="https://github.com/${esc(repo)}/actions">Open Actions on GitHub</a>.</td></tr>`;}}
-
-let SAMPLE=null;
-$("#predict-btn").onclick=async()=>{const o=$("#predict-out");o.className="";o.textContent="Sending…";
-  try{const r=await fetch("/api/v1/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(SAMPLE)});
-    const j=await r.json();o.textContent="Request:\n"+JSON.stringify(SAMPLE,null,1)+"\n\nResponse ("+r.status+"):\n"+JSON.stringify(j,null,1);}
-  catch(e){o.textContent="Request failed: "+e.message;}};
-
-(async()=>{
-  const [D,model]=await Promise.all([getJSON("/api/v1/dashboard-data"),liveStatus()]);
-  SAMPLE=D.sample_request;render(D,model);ci(D.links.repo_slug);observability();
-})().catch(e=>{document.querySelector(".sub").textContent="Dashboard data failed to load: "+e.message;});
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SignalTwin · Bengaluru Traffic Queue Prediction</title>
+  <meta name="description" content="Live MLOps dashboard: a model predicts Bengaluru lane queues 60 seconds ahead on a SUMO digital twin.">
+  <script src="https://cdn.tailwindcss.com/3.4.17?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0B5D35',
+        'on-primary': '#FFFFFF',
+        'canvas': '#F3F4F1',
+        'on-canvas': '#111814',
+        'surface': '#FFFFFF',
+        'on-surface': '#111814',
+        'on-surface-muted': '#5E6A64',
+        'ink': '#111814',
+        'on-ink': '#FFFFFF',
+        'slate': '#5E6A64',
+        'mist': '#E6E9E4',
+        'signal-green': '#12A150',
+        'deep-green': '#0B5D35',
+        'on-deep-green': '#FFFFFF',
+        'pale-green': '#C9F2D6',
+        'on-pale-green': '#003917',
+        'signal-green-container': '#E7F5E4',
+        'on-signal-green-container': '#005225',
+        'signal-amber': '#F5A524',
+        'signal-amber-container': '#FFEEDD',
+        'on-signal-amber-container': '#643F00',
+        'signal-red': '#E5484D',
+        'signal-red-container': '#FFEDEB',
+        'on-signal-red-container': '#92011A',
+        'model-blue': '#2F6BFF',
+        'model-blue-light': '#A9C2FF',
+        'model-blue-container': '#EFF0FF',
+        'on-model-blue-container': '#00297A',
+        'baseline-orange': '#FF8A3D',
+        'baseline-orange-container': '#FFEDE5',
+        'on-baseline-orange-container': '#763300',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'card': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-card': '20px',
+        'card-pad': '24px',
+        'card-pad-lg': '32px',
+        'page-margin': '40px',
+        'page-margin-mobile': '16px',
+      },
+      fontFamily: {
+        'display': ['"Bricolage Grotesque"', 'sans-serif'],
+        'headline': ['"Bricolage Grotesque"', 'sans-serif'],
+        'title': ['"Bricolage Grotesque"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Martian Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-hero': ['72px', { lineHeight: '72px', letterSpacing: '-2.16px', fontWeight: '800' }],
+        'display-hero-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.96px', fontWeight: '800' }],
+        'display-xl': ['64px', { lineHeight: '68px', letterSpacing: '-1.28px', fontWeight: '700' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.64px', fontWeight: '700' }],
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '-0.9px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.56px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.44px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '27px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.88px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'hover-lift': '180ms',
+        'state-change': '120ms',
+      },
+      transitionDelay: {
+        'hover-lift': '0ms',
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'hover-lift': 'cubic-bezier(0.2, 0, 0, 1)',
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 </script>
-</body>
-</html>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Martian+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <style>
+    .bg-hatch-mist {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        #E6E9E4,
+        #E6E9E4 2px,
+        transparent 2px,
+        transparent 7px
+      );
+    }
+    .card-shadow {
+      box-shadow: 0 1px 2px rgba(16, 24, 20, 0.04), 0 8px 24px rgba(16, 24, 20, 0.06);
+    }
+    input[type="range"].st-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #E6E9E4;
+      outline: none;
+    }
+    input[type="range"].st-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #111814;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(16, 24, 20, 0.25);
+      cursor: pointer;
+    }
+    input[type="range"].st-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #111814;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(16, 24, 20, 0.25);
+      cursor: pointer;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .pulse-dot {
+      animation: pulseDot 2s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-dot { animation: none; }
+      * { transition: none !important; scroll-behavior: auto !important; }
+    }
+    html { scroll-padding-top: 132px; }
+    @media (min-width: 1024px) { html { scroll-padding-top: 84px; } }
+    .skeleton { color: transparent !important; background: #E6E9E4; border-radius: 8px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { scrollbar-width: none; }
+    .tip { position: relative; }
+    .tip[data-tip]:hover::after, .tip[data-tip]:focus-visible::after {
+      content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
+      width: max-content; max-width: 240px; white-space: normal; background: #111814; color: #fff;
+      font: 500 12px/16px "Instrument Sans", sans-serif; padding: 8px 10px; border-radius: 10px; z-index: 50;
+      box-shadow: 0 8px 24px rgba(16,24,20,.18); text-align: left;
+    }
+  </style>
+</head>
+<body class="bg-canvas text-on-canvas font-body antialiased min-h-screen">
+
+  <!-- Sticky Top Navigation -->
+  <header class="sticky top-0 z-40 bg-canvas/95 border-b border-mist/60">
+    <div class="max-w-[1440px] mx-auto px-page-margin-mobile sm:px-page-margin py-3 lg:py-4 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <a href="#overview" class="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded-full pr-2">
+        <div class="w-9 h-9 rounded-md bg-ink flex flex-col items-center justify-center gap-1 p-1.5 shrink-0" aria-hidden="true">
+          <span class="w-1.5 h-1.5 rounded-full bg-signal-red"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-signal-amber"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-signal-green"></span>
+        </div>
+        <span data-design-text-token="headline-md" class="font-headline text-headline-md text-ink">SignalTwin</span>
+      </a>
+
+      <!-- Center Pill Tabs -->
+      <nav aria-label="Dashboard sections" class="hidden lg:flex items-center gap-2" data-nav>
+        <a href="#overview" class="nav-pill inline-flex items-center gap-1.5 rounded-full bg-ink text-on-ink px-4 py-2 font-body text-body-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas transition-colors duration-state-change">
+          <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect></svg>
+          <span data-design-text-token="body-sm">Overview</span>
+        </a>
+        <a href="#predict" class="nav-pill inline-flex items-center gap-1.5 rounded-full bg-surface text-ink px-4 py-2 font-body text-body-sm font-medium card-shadow hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas transition-transform duration-state-change">
+          <svg aria-hidden="true" class="w-4 h-4 text-slate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          <span data-design-text-token="body-sm">Predict</span>
+        </a>
+        <a href="#drift" class="nav-pill inline-flex items-center gap-1.5 rounded-full bg-surface text-ink px-4 py-2 font-body text-body-sm font-medium card-shadow hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas transition-transform duration-state-change">
+          <svg aria-hidden="true" class="w-4 h-4 text-slate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+          <span data-design-text-token="body-sm">Drift</span>
+        </a>
+        <a href="#models" class="nav-pill inline-flex items-center gap-1.5 rounded-full bg-surface text-ink px-4 py-2 font-body text-body-sm font-medium card-shadow hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas transition-transform duration-state-change">
+          <svg aria-hidden="true" class="w-4 h-4 text-slate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+          <span data-design-text-token="body-sm">Models</span>
+        </a>
+        <a href="#pipeline" class="nav-pill inline-flex items-center gap-1.5 rounded-full bg-surface text-ink px-4 py-2 font-body text-body-sm font-medium card-shadow hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas transition-transform duration-state-change">
+          <svg aria-hidden="true" class="w-4 h-4 text-slate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"></circle><circle cx="18" cy="18" r="3"></circle><path d="M6 21V9a9 9 0 0 0 9 9"></path></svg>
+          <span data-design-text-token="body-sm">Pipeline</span>
+        </a>
+        <a href="#governance" class="nav-pill inline-flex items-center gap-1.5 rounded-full bg-surface text-ink px-4 py-2 font-body text-body-sm font-medium card-shadow hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas transition-transform duration-state-change">
+          <svg aria-hidden="true" class="w-4 h-4 text-slate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          <span data-design-text-token="body-sm">Governance</span>
+        </a>
+      </nav>
+
+      <!-- Right Status + API Docs -->
+      <div class="flex items-center gap-3">
+        <span id="live-pill" class="inline-flex items-center gap-2 rounded-full bg-canvas text-slate px-3.5 py-1.5 font-mono text-mono-sm uppercase whitespace-nowrap">
+          <span id="live-dot" class="w-2 h-2 rounded-full bg-mist" aria-hidden="true"></span>
+          <span id="live-pill-text" data-design-text-token="mono-sm">CONNECTING…</span>
+        </span>
+        <a href="/docs" class="hidden sm:inline-flex items-center gap-1 rounded-full bg-surface text-ink px-4 py-1.5 font-body text-body-sm font-medium card-shadow hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas transition-transform duration-state-change">
+          <span data-design-text-token="body-sm">API Docs ↗</span>
+        </a>
+      </div>
+    </div>
+    <nav aria-label="Dashboard sections" class="lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar px-page-margin-mobile sm:px-page-margin pb-3" id="nav-mobile"></nav>
+  </header>
+
+  <main class="max-w-[1440px] mx-auto px-page-margin-mobile sm:px-page-margin py-6 lg:py-8 flex flex-col gap-gutter-card">
+
+    <!-- 3. Hero Section (55% / 45%) -->
+    <section id="overview" class="grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-gutter-card items-stretch">
+      <!-- Left Column -->
+      <div class="bg-surface rounded-card p-card-pad sm:p-card-pad-lg card-shadow flex flex-col justify-between gap-8">
+        <div class="flex flex-col items-start gap-5">
+          <span data-design-text-token="mono-sm" class="inline-flex items-center rounded-full bg-pale-green text-on-pale-green px-3.5 py-1.5 font-mono text-mono-sm uppercase">BENGALURU · DIGITAL TWIN · 35 SIGNALS</span>
+          <h1 data-design-text-token="display-xl" class="font-display text-display-xl-mobile sm:text-display-xl text-ink text-balance">
+            See the queue <span class="text-signal-green">before</span><br>it forms.
+          </h1>
+          <p data-design-text-token="body-lg" class="font-body text-body-md sm:text-body-lg text-slate max-w-xl text-pretty">
+            A machine-learning model predicts every lane&#39;s queue 60 seconds ahead, on a SUMO simulation of the Silk Board – HSR Layout – Koramangala corridor.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-2">
+          <a href="#predict" class="inline-flex items-center gap-2 rounded-full bg-ink text-on-ink px-6 py-3.5 font-body text-body-sm font-semibold card-shadow hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface transition-opacity duration-state-change">
+            <span data-design-text-token="body-sm">Try a prediction →</span>
+          </a>
+          <a href="#pipeline" class="inline-flex items-center gap-2 rounded-full bg-canvas text-ink px-6 py-3.5 font-body text-body-sm font-semibold hover:bg-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface transition-colors duration-state-change">
+            <span data-design-text-token="body-sm">See how it works</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Right Column: 3-card Bento Cluster -->
+      <div class="grid grid-cols-2 gap-gutter-card">
+        <!-- Pale Green Illustration Card -->
+        <div class="col-span-2 bg-pale-green rounded-card p-card-pad card-shadow flex flex-col justify-between min-h-[240px] hover:-translate-y-0.5 transition-transform duration-hover-lift ease-hover-lift">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm uppercase text-on-pale-green">SILK BOARD · HSR · KORAMANGALA</span>
+            <span class="inline-flex items-center gap-1 rounded-full bg-surface/80 text-on-pale-green px-2.5 py-1 font-mono text-mono-sm">
+              <svg aria-hidden="true" class="w-3.5 h-3.5 text-signal-green" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              SUMO TWIN
+            </span>
+          </div>
+          <!-- Flat Monochrome Green Line-Art Bengaluru Junction -->
+          <svg viewBox="0 0 520 175" class="w-full h-44 mt-2" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Line-art Bengaluru traffic junction with highlighted queue">
+            <!-- Road surface & lanes -->
+            <path d="M16 95 H504" stroke="#0B5D35" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M16 145 H504" stroke="#0B5D35" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M24 120 H340" stroke="#0B5D35" stroke-width="1.5" stroke-dasharray="10 8" stroke-linecap="round"></path>
+            <!-- Cross road -->
+            <path d="M360 16 V95" stroke="#0B5D35" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M416 16 V95" stroke="#0B5D35" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M360 145 V168" stroke="#0B5D35" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M416 145 V168" stroke="#0B5D35" stroke-width="2" stroke-linecap="round"></path>
+            <!-- Stop line -->
+            <path d="M348 97 V143" stroke="#0B5D35" stroke-width="3" stroke-linecap="round"></path>
+            <!-- Traffic Light Post -->
+            <path d="M352 95 V38 H332" stroke="#0B5D35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            <rect x="320" y="30" width="14" height="34" rx="7" fill="#C9F2D6" stroke="#0B5D35" stroke-width="2"></rect>
+            <circle cx="327" cy="39" r="3" fill="#0B5D35"></circle>
+            <circle cx="327" cy="47" r="3" stroke="#0B5D35" stroke-width="1.5"></circle>
+            <circle cx="327" cy="55" r="3" stroke="#0B5D35" stroke-width="1.5"></circle>
+            <!-- Highlighted Queue Zone -->
+            <rect x="130" y="99" width="212" height="20" rx="10" fill="#12A150" fill-opacity="0.22" stroke="#0B5D35" stroke-width="1.5" stroke-dasharray="4 4"></rect>
+            <!-- Queued Cars (top lane) -->
+            <g stroke="#0B5D35" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <!-- Car 1 -->
+              <rect x="292" y="102" width="38" height="14" rx="4" fill="#FFFFFF"></rect>
+              <path d="M300 102 L305 97 H320 L325 102" fill="#FFFFFF"></path>
+              <!-- Car 2 -->
+              <rect x="242" y="102" width="38" height="14" rx="4" fill="#FFFFFF"></rect>
+              <path d="M250 102 L255 97 H270 L275 102" fill="#FFFFFF"></path>
+              <!-- Two-wheeler 1 -->
+              <rect x="208" y="105" width="22" height="8" rx="4" fill="#FFFFFF"></rect>
+              <circle cx="212" cy="113" r="2.5" fill="#0B5D35"></circle>
+              <circle cx="226" cy="113" r="2.5" fill="#0B5D35"></circle>
+              <!-- Car 3 -->
+              <rect x="156" y="102" width="38" height="14" rx="4" fill="#FFFFFF"></rect>
+              <path d="M164 102 L169 97 H184 L189 102" fill="#FFFFFF"></path>
+            </g>
+            <!-- Lower lane moving traffic -->
+            <g stroke="#0B5D35" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="78" y="126" width="36" height="13" rx="4" fill="#C9F2D6"></rect>
+              <rect x="442" y="126" width="36" height="13" rx="4" fill="#C9F2D6"></rect>
+              <!-- Two-wheeler lower -->
+              <rect x="260" y="129" width="20" height="7" rx="3.5" fill="#C9F2D6"></rect>
+            </g>
+            <!-- 60s prediction bracket -->
+            <path d="M130 82 V76 H342 V82" stroke="#0B5D35" stroke-width="1.5" stroke-linecap="round"></path>
+            <text x="236" y="70" text-anchor="middle" fill="#0B5D35" font-family="Martian Mono, monospace" font-size="10" font-weight="500">QUEUE +60S HORIZON</text>
+          </svg>
+        </div>
+
+        <!-- Deep Green Highlight Card -->
+        <div class="bg-deep-green text-on-deep-green rounded-card p-card-pad card-shadow flex flex-col justify-between hover:-translate-y-0.5 transition-transform duration-hover-lift ease-hover-lift">
+          <span data-design-text-token="mono-sm" class="inline-block self-start font-mono text-mono-sm uppercase bg-signal-green/30 text-on-deep-green px-3 py-1 rounded-full">VS BASELINE</span>
+          <div class="mt-4">
+            <div id="hero-gain" data-design-text-token="display-hero" class="font-display text-[44px] leading-[44px] sm:text-display-hero tabular-nums">–</div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-pale-green mt-1">lower prediction error than the baseline</p>
+          </div>
+        </div>
+
+        <!-- Small White Card: 60 s -->
+        <div class="bg-surface text-on-surface rounded-card p-card-pad card-shadow flex flex-col justify-between hover:-translate-y-0.5 transition-transform duration-hover-lift ease-hover-lift">
+          <div class="w-10 h-10 rounded-full bg-model-blue-container flex items-center justify-center text-model-blue">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2"></path><path d="M5 3 2 6"></path><path d="m22 6-3-3"></path><path d="M12 2v3"></path></svg>
+          </div>
+          <div class="mt-4">
+            <div data-design-text-token="display-lg" class="font-display text-display-lg text-ink tabular-nums">60 s</div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-slate mt-1">prediction horizon</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. KPI Strip (values from /api/v1/dashboard-data and GitHub) -->
+    <section class="bg-surface rounded-card p-card-pad card-shadow hover:-translate-y-0.5 transition-transform duration-hover-lift ease-hover-lift" aria-label="Key numbers">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-y-5 lg:divide-x divide-mist">
+        <div class="pr-3 lg:pr-6 flex flex-col gap-1.5 min-w-0">
+          <span class="font-body text-body-sm text-slate tip" tabindex="0" data-tip="Mean absolute error: how far the 60-second forecast is from the real queue, on held-out simulations.">Prediction error (MAE) ⓘ</span>
+          <span id="kpi-mae" class="font-display text-headline-lg sm:text-display-lg text-ink tabular-nums">–</span>
+          <span id="kpi-mae-sub" class="inline-flex items-center gap-1 font-body text-body-sm text-on-signal-green-container">&nbsp;</span>
+        </div>
+        <div class="pl-3 lg:px-6 flex flex-col gap-1.5 min-w-0">
+          <span class="font-body text-body-sm text-slate">Training data</span>
+          <span id="kpi-rows" class="font-display text-headline-lg sm:text-display-lg text-ink tabular-nums">–</span>
+          <span id="kpi-rows-sub" class="font-body text-body-sm text-slate">&nbsp;</span>
+        </div>
+        <div class="pr-3 lg:px-6 flex flex-col gap-1.5 min-w-0">
+          <span class="font-body text-body-sm text-slate tip" tabindex="0" data-tip="Batches of traffic the model never trained on, checked for data drift and accuracy loss.">Drift checks ⓘ</span>
+          <span id="kpi-drift" class="font-display text-headline-lg sm:text-display-lg text-ink tabular-nums">–</span>
+          <span id="kpi-drift-sub" class="inline-flex items-center gap-1.5 font-body text-body-sm text-on-signal-amber-container">&nbsp;</span>
+        </div>
+        <div class="pl-3 lg:pl-6 flex flex-col gap-1.5 min-w-0">
+          <span class="font-body text-body-sm text-slate">Quality</span>
+          <span id="kpi-tests" class="font-display text-headline-lg sm:text-display-lg text-ink tabular-nums">–</span>
+          <span id="kpi-ci" class="inline-flex items-center gap-1.5 font-body text-body-sm text-slate">checking CI…</span>
+        </div>
+      </div>
+
+      <!-- Continuous Segmented Progress Line -->
+      <div class="mt-6 flex items-center gap-1.5" aria-hidden="true">
+        <div class="relative flex-[3] h-3 rounded-full bg-model-blue flex items-center justify-end pr-0.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-surface ring-2 ring-model-blue"></span>
+        </div>
+        <div class="relative flex-[2] h-3 rounded-full bg-baseline-orange flex items-center justify-end pr-0.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-surface ring-2 ring-baseline-orange"></span>
+        </div>
+        <div class="relative flex-[3] h-3 rounded-full bg-signal-green flex items-center justify-end pr-0.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-surface ring-2 ring-signal-green"></span>
+        </div>
+        <div class="flex-[2] h-3 rounded-full bg-hatch-mist"></div>
+      </div>
+    </section>
+
+    <!-- 5. "Try it" Prediction Panel (2 columns) -->
+    <section id="predict" class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-card items-stretch">
+      <!-- Left Card: Controls -->
+      <div class="bg-surface rounded-card p-card-pad sm:p-card-pad-lg card-shadow flex flex-col justify-between gap-6">
+        <div>
+          <div class="flex items-center justify-between mb-6">
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-ink">Predict a lane</h2>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm uppercase bg-model-blue-container text-on-model-blue-container px-3 py-1 rounded-full">LIVE MODEL</span>
+          </div>
+
+          <div class="flex flex-col gap-5">
+            <!-- Slider 1 -->
+            <label class="block">
+              <div class="flex items-center justify-between mb-2">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink">Current queue (m)</span>
+                <span id="val-queue" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink bg-canvas px-2.5 py-0.5 rounded-full tabular-nums">4.5 m</span>
+              </div>
+              <input id="input-queue" type="range" min="0" max="50" value="4.5" step="0.5" class="st-slider w-full" aria-label="Current queue in metres">
+            </label>
+
+            <!-- Slider 2 -->
+            <label class="block">
+              <div class="flex items-center justify-between mb-2">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink">Vehicles on lane</span>
+                <span id="val-vehicles" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink bg-canvas px-2.5 py-0.5 rounded-full tabular-nums">1</span>
+              </div>
+              <input id="input-vehicles" type="range" min="0" max="20" value="1" step="1" class="st-slider w-full" aria-label="Vehicles on the lane">
+            </label>
+
+            <!-- Slider 3 -->
+            <label class="block">
+              <div class="flex items-center justify-between mb-2">
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink">Average speed (m/s)</span>
+                <span id="val-speed" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink bg-canvas px-2.5 py-0.5 rounded-full tabular-nums">0.0 m/s</span>
+              </div>
+              <input id="input-speed" type="range" min="0" max="20" value="0" step="0.5" class="st-slider w-full" aria-label="Average speed in metres per second">
+            </label>
+
+            <!-- Segmented Toggle -->
+            <div>
+              <span data-design-text-token="body-sm" class="block font-body text-body-sm text-ink mb-2">Vehicle mix</span>
+              <div class="inline-flex rounded-full bg-canvas p-1 gap-1" role="group" aria-label="Vehicle mix">
+                <button id="mix-balanced" type="button" aria-pressed="true" class="rounded-full bg-surface text-ink px-4 py-1.5 font-body text-body-sm font-medium card-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">Balanced</button>
+                <button id="mix-twowheeler" type="button" aria-pressed="false" class="rounded-full text-slate px-4 py-1.5 font-body text-body-sm font-medium hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">Two-wheeler heavy</button>
+              </div>
+            </div>
+            <p class="font-body text-label-md text-slate">One approach lane at a Silk Board-area junction, red signal just started. The forecast updates as you move the sliders.</p>
+          </div>
+        </div>
+
+        <button id="btn-predict" type="button" class="w-full rounded-full bg-ink text-on-ink py-3.5 px-6 font-body text-body-md font-semibold card-shadow hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface transition-opacity duration-state-change">
+          <span data-design-text-token="body-md">Predict 60 s ahead</span>
+        </button>
+      </div>
+
+      <!-- Right Card: Result -->
+      <div class="bg-surface rounded-card p-card-pad sm:p-card-pad-lg card-shadow flex flex-col justify-between gap-6" aria-live="polite">
+        <div class="flex items-center justify-between">
+          <span id="pred-model" data-design-text-token="mono-sm" class="inline-flex items-center rounded-full bg-canvas text-slate px-3 py-1 font-mono text-mono-sm uppercase">MODEL –</span>
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-model-blue-container text-on-model-blue-container px-3 py-1 font-mono text-mono-sm uppercase">
+            <svg aria-hidden="true" class="w-3.5 h-3.5 text-model-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+            +60S FORECAST
+          </span>
+        </div>
+
+        <!-- Top-down single road lane illustration -->
+        <div class="bg-canvas rounded-lg p-5">
+          <div class="flex items-center justify-between text-label-md text-slate font-mono mb-2">
+            <span>STOP LINE</span>
+            <span id="lane-pct-label">0% OF 50 M</span>
+          </div>
+          <div class="relative h-20 rounded-md bg-surface border border-mist overflow-hidden flex items-center px-3 gap-2">
+            <!-- Predicted fill bar -->
+            <div id="lane-fill-bar" class="absolute inset-y-0 left-0 bg-model-blue-container transition-all duration-300" style="width: 0%;"></div>
+            <!-- Car icons inside lane -->
+            <div id="lane-vehicles" class="relative z-10 flex items-center gap-2.5"></div>
+          </div>
+        </div>
+
+        <div>
+          <div id="pred-output" data-design-text-token="display-hero" class="font-display text-[56px] leading-[56px] sm:text-display-hero text-ink tabular-nums">–</div>
+          <p id="pred-caption" data-design-text-token="body-md" class="font-body text-body-md text-slate mt-1">expected queue in 60 seconds</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Drift Monitoring (Hero Data Section) -->
+    <section id="drift" class="flex flex-col gap-gutter-card">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-ink">Is the model still reliable?</h2>
+          <p id="drift-sub" data-design-text-token="body-md" class="font-body text-body-md text-slate mt-1">We fed it traffic it had never seen.</p>
+        </div>
+      </div>
+
+      <div id="drift-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-card items-stretch"></div>
+
+      <!-- Callout Bar -->
+      <div class="bg-surface rounded-full px-6 py-3.5 card-shadow flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-signal-amber-container flex items-center justify-center text-signal-amber">
+            <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path></svg>
+          </span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink">Broken sensor: the data drifted but accuracy held, so we fix the sensor, not the model.</span>
+        </div>
+        <a id="evidently-link" href="/reports/evidently/sensor_fault_kmh_occupied_lanes" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-body text-body-sm font-semibold text-ink hover:text-signal-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded-full px-2 py-0.5">
+          Open Evidently report ↗
+        </a>
+      </div>
+    </section>
+
+    <!-- 7. Model Performance (Bento 2/3 + 1/3) -->
+    <section id="models" class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-card items-stretch">
+      <!-- Big Card (2/3) -->
+      <div class="lg:col-span-2 bg-surface rounded-card p-card-pad sm:p-card-pad-lg card-shadow flex flex-col justify-between gap-6 hover:-translate-y-0.5 transition-transform duration-hover-lift ease-hover-lift">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-ink">v1 vs v2 on the same test data</h2>
+            <div class="flex items-center gap-4 mt-2 text-label-md text-slate">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-model-blue-light"></span>v1</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-model-blue"></span>v2</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-4 border-t-2 border-dashed border-baseline-orange"></span>Baseline</span>
+            </div>
+          </div>
+          <span id="chart-badge" class="inline-flex items-center gap-1.5 rounded-full bg-signal-green-container text-on-signal-green-container px-3.5 py-1.5 font-body text-body-sm font-semibold">&nbsp;</span>
+        </div>
+
+        <!-- Grouped pill-bar chart: built from /api/v1/dashboard-data (retraining comparison) -->
+        <div id="bar-chart" class="grid grid-cols-4 gap-3 sm:gap-6 items-end pt-8" role="img" aria-label="Prediction error of v1 and v2 on four test sets"></div>
+      </div>
+
+      <!-- Side Card (1/3): Radial Tick-Ring Chart -->
+      <div class="bg-surface rounded-card p-card-pad sm:p-card-pad-lg card-shadow flex flex-col justify-between gap-6">
+        <div>
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-ink">Why it is hard</h2>
+          <p class="font-body text-label-md text-slate mt-1">Most lanes are empty, so real queues are rare events.</p>
+        </div>
+        <div class="relative flex items-center justify-center my-2">
+          <svg viewBox="0 0 200 200" class="w-52 h-52" role="img" id="ring-svg" aria-label="Share of lanes with no queue"></svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+            <span id="ring-value" class="font-display text-display-lg text-ink tabular-nums">–</span>
+            <span class="font-body text-label-md text-slate mt-1">of lanes have no queue in 60 s</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 pt-2 border-t border-mist">
+          <div class="flex flex-col">
+            <span class="inline-flex items-center gap-1.5 text-label-md text-slate"><span class="w-2 h-2 rounded-full bg-signal-green"></span>No queue</span>
+            <span id="ring-none" class="font-display text-body-md font-bold text-ink tabular-nums">–</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="inline-flex items-center gap-1.5 text-label-md text-slate"><span class="w-2 h-2 rounded-full bg-model-blue"></span>Up to 10 m</span>
+            <span id="ring-short" class="font-display text-body-md font-bold text-ink tabular-nums">–</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="inline-flex items-center gap-1.5 text-label-md text-slate"><span class="w-2 h-2 rounded-full bg-baseline-orange"></span>Over 10 m</span>
+            <span id="ring-long" class="font-display text-body-md font-bold text-ink tabular-nums">–</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. Model Versions Timeline (Full-width card) -->
+    <section class="bg-surface rounded-card p-card-pad sm:p-card-pad-lg card-shadow" aria-labelledby="lineage-title">
+      <div class="flex items-center justify-between mb-6">
+        <h2 id="lineage-title" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-ink">Model lineage</h2>
+        <span id="lineage-count" data-design-text-token="mono-sm" class="font-mono text-mono-sm uppercase bg-canvas text-slate px-3 py-1 rounded-full">REGISTRY</span>
+      </div>
+
+      <div id="lineage" class="relative grid grid-cols-1 md:grid-cols-4 gap-gutter-card items-center">
+        <div class="hidden md:block absolute top-1/2 left-8 right-8 h-0.5 bg-mist -translate-y-1/2 z-0" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <!-- 9. Pipeline ("How it works") -->
+    <section id="pipeline" class="bg-surface rounded-card p-card-pad sm:p-card-pad-lg card-shadow">
+      <div class="flex items-center justify-between mb-6">
+        <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-ink">How it works</h2>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm uppercase bg-signal-green-container text-on-signal-green-container px-3 py-1 rounded-full">AUTO-RETRAIN ON DRIFT</span>
+      </div>
+
+      <!-- 9 Horizontal Round Icon Nodes -->
+      <div class="overflow-x-auto no-scrollbar -mx-2 px-2"><div class="min-w-[820px]">
+      <div class="grid grid-cols-9 gap-2 items-start">
+        <!-- 1. Simulate -->
+        <div class="flex flex-col items-center text-center gap-2">
+          <div class="relative w-12 h-12 rounded-full bg-canvas flex items-center justify-center text-ink">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-signal-green text-on-ink flex items-center justify-center"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+          </div>
+          <span class="font-body text-label-md font-semibold text-ink">Simulate</span>
+          <span class="font-mono text-mono-sm text-slate">SUMO</span>
+        </div>
+
+        <!-- 2. Version -->
+        <div class="flex flex-col items-center text-center gap-2">
+          <div class="relative w-12 h-12 rounded-full bg-canvas flex items-center justify-center text-ink">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14a9 3 0 0 0 18 0V5"></path></svg>
+            <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-signal-green text-on-ink flex items-center justify-center"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+          </div>
+          <span class="font-body text-label-md font-semibold text-ink">Version</span>
+          <span class="font-mono text-mono-sm text-slate">DVC</span>
+        </div>
+
+        <!-- 3. Train -->
+        <div class="flex flex-col items-center text-center gap-2">
+          <div class="relative w-12 h-12 rounded-full bg-model-blue-container flex items-center justify-center text-model-blue">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect></svg>
+            <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-signal-green text-on-ink flex items-center justify-center"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+          </div>
+          <span class="font-body text-label-md font-semibold text-ink">Train</span>
+          <span class="font-mono text-mono-sm text-slate">Metaflow</span>
+        </div>
+
+        <!-- 4. Quality gate -->
+        <div class="flex flex-col items-center text-center gap-2">
+          <div class="relative w-12 h-12 rounded-full bg-canvas flex items-center justify-center text-ink">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-signal-green text-on-ink flex items-center justify-center"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+          </div>
+          <span class="font-body text-label-md font-semibold text-ink">Quality gate</span>
+          <span id="pipe-tests" class="font-mono text-mono-sm text-slate">TESTS</span>
+        </div>
+
+        <!-- 5. Registry -->
+        <div class="flex flex-col items-center text-center gap-2">
+          <div class="relative w-12 h-12 rounded-full bg-canvas flex items-center justify-center text-ink">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+            <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-signal-green text-on-ink flex items-center justify-center"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+          </div>
+          <span class="font-body text-label-md font-semibold text-ink">Registry</span>
+          <span id="pipe-sha" class="font-mono text-mono-sm text-slate">SHA-256</span>
+        </div>
+
+        <!-- 6. Test & build -->
+        <div class="flex flex-col items-center text-center gap-2">
+          <div class="relative w-12 h-12 rounded-full bg-canvas flex items-center justify-center text-ink">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+            <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-signal-green text-on-ink flex items-center justify-center"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+          </div>
+          <span class="font-body text-label-md font-semibold text-ink">Test &amp; build</span>
+          <span class="font-mono text-mono-sm text-slate">GitHub</span>
+        </div>
+
+        <!-- 7. Ship -->
+        <div class="flex flex-col items-center text-center gap-2">
+          <div class="relative w-12 h-12 rounded-full bg-canvas flex items-center justify-center text-ink">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 8Z"></path></svg>
+            <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-signal-green text-on-ink flex items-center justify-center"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+          </div>
+          <span class="font-body text-label-md font-semibold text-ink">Ship</span>
+          <span class="font-mono text-mono-sm text-slate">Docker</span>
+        </div>
+
+        <!-- 8. Serve -->
+        <div class="flex flex-col items-center text-center gap-2">
+          <div class="relative w-12 h-12 rounded-full bg-canvas flex items-center justify-center text-ink">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"></rect><rect x="2" y="14" width="20" height="8" rx="2"></rect></svg>
+            <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-signal-green text-on-ink flex items-center justify-center"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+          </div>
+          <span class="font-body text-label-md font-semibold text-ink">Serve</span>
+          <span class="font-mono text-mono-sm text-slate">Render</span>
+        </div>
+
+        <!-- 9. Monitor -->
+        <div class="flex flex-col items-center text-center gap-2">
+          <div class="relative w-12 h-12 rounded-full bg-signal-green-container flex items-center justify-center text-signal-green">
+            <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+            <span class="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-signal-green text-on-ink flex items-center justify-center"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+          </div>
+          <span class="font-body text-label-md font-semibold text-ink">Monitor</span>
+          <span class="font-mono text-mono-sm text-slate">Evidently · Prom · Graf</span>
+        </div>
+      </div>
+
+      <!-- Curved dashed green feedback loop from Monitor back to Train -->
+      <div class="mt-2 px-16" aria-hidden="true">
+        <svg viewBox="0 0 900 48" class="w-full h-12">
+          <path d="M 850 4 C 850 42, 235 42, 235 6" fill="none" stroke="#12A150" stroke-width="2" stroke-dasharray="6 5" stroke-linecap="round"></path>
+          <polyline points="229,12 235,4 241,12" fill="none" stroke="#12A150" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline>
+        </svg>
+      </div>
+      </div></div>
+    </section>
+
+    <!-- 10. Bottom Row (3 cards) -->
+    <section id="governance" class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-card items-stretch">
+      <!-- Card 1: CI/CD Activity -->
+      <div class="bg-surface rounded-card p-card-pad card-shadow flex flex-col justify-between gap-4 hover:-translate-y-0.5 transition-transform duration-hover-lift ease-hover-lift">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-ink">CI/CD activity</h2>
+          <a id="ci-badge" href="https://github.com/PriyankaSrvce/traffic-mlops/actions" target="_blank" rel="noopener" class="font-mono text-mono-sm uppercase bg-canvas text-slate px-2.5 py-0.5 rounded-full">GITHUB ↗</a>
+        </div>
+        <ul id="ci-list" class="flex flex-col divide-y divide-mist"><li class="py-2.5 font-body text-body-sm text-slate">Loading the latest runs from GitHub…</li></ul>
+      </div>
+
+      <!-- Card 2: Governance (2x3 grid of small icon tiles) -->
+      <div class="bg-surface rounded-card p-card-pad card-shadow flex flex-col justify-between gap-4 hover:-translate-y-0.5 transition-transform duration-hover-lift ease-hover-lift">
+        <div class="flex items-center justify-between"><h2 data-design-text-token="title-lg" class="font-title text-title-lg text-ink">Governance</h2><a href="https://github.com/PriyankaSrvce/traffic-mlops/blob/main/docs/GOVERNANCE.md" target="_blank" rel="noopener" class="font-mono text-mono-sm uppercase bg-canvas text-slate px-2.5 py-0.5 rounded-full hover:text-ink">POLICY ↗</a></div>
+        <div id="gov-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div class="bg-canvas rounded-lg p-3.5 flex flex-col gap-2 tip" tabindex="0" data-tip="The server only loads the file whose SHA-256 matches the approved one.">
+            <span class="w-8 h-8 rounded-full bg-surface text-ink flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"></path><path d="M14 13.12c0 2.38 0 6.38-1 8.88"></path><path d="M2 12a10 10 0 0 1 18-6"></path></svg></span>
+            <span class="font-body text-label-md font-semibold text-ink">Fingerprinted model</span>
+          </div>
+          <div class="bg-canvas rounded-lg p-3.5 flex flex-col gap-2 tip" tabindex="0" data-tip="A new model must beat the simple baseline by 5 % on validation and test.">
+            <span class="w-8 h-8 rounded-full bg-surface text-ink flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+            <span class="font-body text-label-md font-semibold text-ink">Quality gates</span>
+          </div>
+          <div class="bg-canvas rounded-lg p-3.5 flex flex-col gap-2 tip" tabindex="0" data-tip="Deployment is a manual step; a merge never changes the live model.">
+            <span class="w-8 h-8 rounded-full bg-surface text-ink flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg></span>
+            <span class="font-body text-label-md font-semibold text-ink">Human approval</span>
+          </div>
+          <div class="bg-canvas rounded-lg p-3.5 flex flex-col gap-2 tip" tabindex="0" data-tip="Accuracy loss triggers retraining; data-only drift triggers a pipeline check.">
+            <span class="w-8 h-8 rounded-full bg-surface text-ink flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></span>
+            <span class="font-body text-label-md font-semibold text-ink">Drift policy</span>
+          </div>
+          <div class="bg-canvas rounded-lg p-3.5 flex flex-col gap-2 tip" tabindex="0" data-tip="Every dataset is tracked with DVC and identified by its fingerprint.">
+            <span class="w-8 h-8 rounded-full bg-surface text-ink flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14a9 3 0 0 0 18 0V5"></path></svg></span>
+            <span class="font-body text-label-md font-semibold text-ink">Versioned data</span>
+          </div>
+          <div class="bg-canvas rounded-lg p-3.5 flex flex-col gap-2 tip" tabindex="0" data-tip="Non-root container, secrets outside Git, strict input checks.">
+            <span class="w-8 h-8 rounded-full bg-surface text-ink flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
+            <span class="font-body text-label-md font-semibold text-ink">Secure container</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3: Live System (this server's own Prometheus counters) -->
+      <div class="bg-surface rounded-card p-card-pad card-shadow flex flex-col justify-between gap-4">
+        <div class="flex items-center justify-between"><h2 data-design-text-token="title-lg" class="font-title text-title-lg text-ink">Live system</h2>
+          <a href="/metrics" target="_blank" rel="noopener" class="font-mono text-mono-sm uppercase bg-canvas text-slate px-2.5 py-0.5 rounded-full hover:text-ink">/METRICS ↗</a></div>
+        <div class="flex flex-col divide-y divide-mist">
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="font-body text-body-sm text-slate">API health</div>
+            <div id="sys-health" class="inline-flex items-center gap-1.5 font-display text-title-lg text-slate"><span class="w-2.5 h-2.5 rounded-full bg-mist"></span>…</div>
+          </div>
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="font-body text-body-sm text-slate">Predictions served</div>
+            <div id="sys-predictions" class="font-display text-title-lg text-ink tabular-nums">–</div>
+          </div>
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="font-body text-body-sm text-slate">Feedback received</div>
+            <div id="sys-feedback" class="font-display text-title-lg text-ink tabular-nums">–</div>
+          </div>
+          <div class="pt-3 flex items-center justify-between gap-3">
+            <div class="font-body text-body-sm text-slate">Median response</div>
+            <div id="sys-latency" class="font-display text-title-lg text-ink tabular-nums">–</div>
+          </div>
+        </div>
+        <p class="font-body text-label-md text-slate">Counted since this server last started.</p>
+      </div>
+    </section>
+
+    <!-- 11. Footer -->
+    <footer class="pt-4 pb-8 flex flex-wrap items-center justify-between gap-4 font-body text-label-md text-slate">
+      <span id="data-stamp" class="sr-only"></span>
+      <span data-design-text-token="label-md">Simulated traffic with assumed demand. Not field-validated.</span>
+      <div class="flex items-center gap-6">
+        <a href="https://github.com/PriyankaSrvce/traffic-mlops" target="_blank" rel="noopener" class="hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded">GitHub</a>
+        <a href="/docs" class="hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded">API docs</a>
+        <a href="https://github.com/PriyankaSrvce/traffic-mlops/blob/main/docs/MODEL_CARD.md" target="_blank" rel="noopener" class="hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded">Model card</a>
+        <a href="/dashboard/classic" class="hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded">Detailed view</a>
+      </div>
+    </footer>
+
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+      const REPO = "PriyankaSrvce/traffic-mlops";
+      const $ = (id) => document.getElementById(id);
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const m3 = (v) => (v == null ? "–" : Number(v).toFixed(3) + " m");
+      const pct = (v) => (v > 0 ? "+" : "") + Math.round(v * 100) + "%";
+      const getJSON = async (url) => { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) throw new Error(url + " " + r.status); return r.json(); };
+      const ICON = {
+        check: '<polyline points="20 6 9 17 4 12"></polyline>',
+        alert: '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>',
+        warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>',
+        x: '<circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>',
+        clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
+        archive: '<rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M9 12h6"></path>',
+        down: '<path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path>',
+      };
+      const svg = (name, cls) => `<svg aria-hidden="true" class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
+
+      // ---------------------------------------------------------------- navigation
+      const deskNav = document.querySelector("[data-nav]");
+      const mobileNav = $("nav-mobile");
+      if (deskNav && mobileNav) mobileNav.innerHTML = deskNav.innerHTML;
+      const ACTIVE = "bg-ink text-on-ink";
+      const IDLE = "bg-surface text-ink card-shadow";
+      function setActive(id) {
+        document.querySelectorAll(".nav-pill").forEach((a) => {
+          const on = a.getAttribute("href") === "#" + id;
+          a.classList.remove(...(on ? IDLE : ACTIVE).split(" "));
+          a.classList.add(...(on ? ACTIVE : IDLE).split(" "));
+          const icon = a.querySelector("svg");
+          if (icon) icon.classList.toggle("text-slate", !on);
+          if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+        });
+      }
+      if ("IntersectionObserver" in window) {
+        const io = new IntersectionObserver((entries) => {
+          entries.filter((e) => e.isIntersecting).forEach((e) => setActive(e.target.id));
+        }, { rootMargin: "-35% 0px -60% 0px" });
+        ["overview", "predict", "drift", "models", "pipeline", "governance"].forEach((id) => { const el = $(id); if (el) io.observe(el); });
+      }
+
+      // ---------------------------------------------------------------- live model + health
+      function setLive(ok, text) {
+        $("live-pill").className = "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 font-mono text-mono-sm uppercase whitespace-nowrap " +
+          (ok ? "bg-signal-green-container text-on-signal-green-container" : "bg-signal-red-container text-on-signal-red-container");
+        $("live-dot").className = "w-2 h-2 rounded-full " + (ok ? "bg-signal-green pulse-dot" : "bg-signal-red");
+        $("live-pill-text").innerHTML = `<span class="sm:hidden">${ok ? "LIVE" : "OFFLINE"}</span><span class="hidden sm:inline">${esc(text)}</span>`;
+        $("sys-health").className = "inline-flex items-center gap-1.5 font-display text-title-lg " + (ok ? "text-on-signal-green-container" : "text-on-signal-red-container");
+        $("sys-health").innerHTML = `<span class="w-2.5 h-2.5 rounded-full ${ok ? "bg-signal-green" : "bg-signal-red"}"></span>${ok ? "OK" : "Down"}`;
+      }
+
+      // ---------------------------------------------------------------- overview + KPIs
+      function renderOverview(D, model) {
+        const prod = D.versions.find((v) => v.stage === "production");
+        const gain = 1 - prod.test_mae / prod.persistence_test_mae;
+        $("hero-gain").textContent = Math.round(gain * 100) + "%";
+        $("kpi-mae").textContent = m3(prod.test_mae);
+        $("kpi-mae-sub").innerHTML = `${svg("down", "w-4 h-4 text-signal-green")} ${Math.round(gain * 100)} % vs baseline ${m3(prod.persistence_test_mae)}`;
+        $("kpi-rows").textContent = prod.training_rows.toLocaleString("en-US");
+        $("kpi-rows-sub").textContent = `rows from ${prod.training_runs} simulations`;
+        const rows = (D.post_deployment || D.drift).rows || D.drift.batches;
+        const acting = rows.filter((r) => r.action !== "NO ACTION").length;
+        $("kpi-drift").textContent = `${rows.length} batches`;
+        $("kpi-drift-sub").innerHTML = acting ? `${svg("warn", "w-4 h-4 text-signal-amber")} ${acting} raised an action` : `${svg("check", "w-4 h-4 text-signal-green")} all stable`;
+        $("kpi-tests").textContent = `${D.quality.tests} tests`;
+        $("pipe-tests").textContent = `${D.quality.tests} TESTS`;
+        const sha = (model && model.model_sha256) || prod.sha256;
+        $("pipe-sha").textContent = sha.slice(0, 8).toUpperCase();
+        $("pred-model").textContent = "MODEL " + sha.slice(0, 8).toUpperCase();
+      }
+
+      // ---------------------------------------------------------------- live prediction
+      const SAMPLE = { intersection_id: "joinedS_11260122967_11260122969_12067305543_12067305544_#3more", approach_id: "1110163659#0",
+        lane_id: "1110163659#0_0", signal_phase_id: "5", signal_state: "rrrrrrryyyrrrrrrrrrrrr", phase_elapsed_s: 0.0 };
+      const qIn = $("input-queue"), vIn = $("input-vehicles"), sIn = $("input-speed");
+      const mixB = $("mix-balanced"), mixT = $("mix-twowheeler");
+      let mix = "balanced_assumed", pending = null, seq = 0;
+      const ON_MIX = "rounded-full bg-surface text-ink px-4 py-1.5 font-body text-body-sm font-medium card-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink";
+      const OFF_MIX = "rounded-full text-slate px-4 py-1.5 font-body text-body-sm font-medium hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink";
+      function readouts() {
+        $("val-queue").textContent = Number(qIn.value).toFixed(1) + " m";
+        $("val-vehicles").textContent = vIn.value;
+        $("val-speed").textContent = Number(sIn.value).toFixed(1) + " m/s";
+      }
+      function drawLane(pred) {
+        const share = Math.min(1, pred / 50);
+        $("lane-fill-bar").style.width = (share * 100).toFixed(1) + "%";
+        $("lane-pct-label").textContent = (share * 100).toFixed(1) + "% OF 50 M";
+        const cars = Math.min(9, Math.round(pred / 6.5));
+        let html = "";
+        for (let i = 0; i < cars; i++) {
+          html += (mix === "motorcycle_heavy_assumed" && i % 2 === 1)
+            ? '<svg class="w-6 h-4 text-model-blue shrink-0" viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="3" width="20" height="8" rx="4" fill="#FFFFFF"></rect></svg>'
+            : '<svg class="w-9 h-5 text-model-blue shrink-0" viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="3" width="36" height="14" rx="4" fill="#FFFFFF"></rect><line x1="12" y1="5" x2="12" y2="15"></line><line x1="28" y1="5" x2="28" y2="15"></line></svg>';
+        }
+        $("lane-vehicles").innerHTML = html;
+      }
+      async function predict() {
+        const vehicles = Number(vIn.value), queue = Number(qIn.value);
+        const body = { ...SAMPLE, queue_length_m: queue, vehicle_count: vehicles, mean_speed_mps: Number(sIn.value),
+          halting_vehicle_count: Math.min(vehicles, Math.round(queue / 6.5)), vehicle_composition: mix };
+        const mine = ++seq;
+        $("pred-output").classList.add("opacity-50");
+        try {
+          const r = await fetch("/api/v1/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+          const j = await r.json();
+          if (mine !== seq) return;
+          if (!r.ok) throw new Error(j.detail ? JSON.stringify(j.detail).slice(0, 120) : r.status);
+          const pred = j.predicted_queue_length_m;
+          $("pred-output").textContent = pred.toFixed(1) + " m";
+          $("pred-caption").textContent = `expected queue in 60 seconds (now ${queue.toFixed(1)} m)`;
+          drawLane(pred);
+        } catch (e) {
+          if (mine !== seq) return;
+          $("pred-output").textContent = "–";
+          $("pred-caption").textContent = "Prediction failed: " + e.message;
+        } finally {
+          if (mine === seq) $("pred-output").classList.remove("opacity-50");
+        }
+      }
+      const schedule = () => { readouts(); clearTimeout(pending); pending = setTimeout(predict, 250); };
+      [qIn, vIn, sIn].forEach((el) => el.addEventListener("input", schedule));
+      function setMix(value) {
+        mix = value;
+        const balanced = value === "balanced_assumed";
+        mixB.className = balanced ? ON_MIX : OFF_MIX; mixT.className = balanced ? OFF_MIX : ON_MIX;
+        mixB.setAttribute("aria-pressed", String(balanced)); mixT.setAttribute("aria-pressed", String(!balanced));
+        predict();
+      }
+      mixB.addEventListener("click", () => setMix("balanced_assumed"));
+      mixT.addEventListener("click", () => setMix("motorcycle_heavy_assumed"));
+      $("btn-predict").addEventListener("click", predict);
+
+      // ---------------------------------------------------------------- drift gauges
+      const BATCHES = [
+        ["normal_test", "Normal traffic"], ["surge_600", "Rush hour (600 veh/h)"],
+        ["surge_720", "Extreme rush (720 veh/h)"], ["sensor_fault_kmh", "Broken speed sensor"],
+      ];
+      const ACTION = {
+        "NO ACTION": ["No action", "bg-signal-green-container text-on-signal-green-container", "check", "text-signal-green", 2],
+        "MONITOR CLOSELY": ["Watch closely", "bg-signal-amber-container text-on-signal-amber-container", "warn", "text-signal-amber", 1],
+        "INVESTIGATE DATA PIPELINE": ["Fix data, don't retrain", "bg-signal-amber-container text-on-signal-amber-container", "warn", "text-signal-amber", 1],
+        "RETRAINING RECOMMENDED": ["Retrain", "bg-signal-red-container text-on-signal-red-container", "alert", "text-signal-red", 0],
+      };
+      // PSI to gauge position: green zone up to 0.10 (watch), amber to 0.25 (alert), red beyond.
+      const frac = (p) => p <= 0.1 ? p / 0.1 * 0.33 : p <= 0.25 ? 0.33 + (p - 0.1) / 0.15 * 0.22 : 0.55 + Math.min(p - 0.25, 0.75) / 0.75 * 0.45;
+      const pt = (f, r) => [80 + r * Math.cos(Math.PI * (1 - f)), 80 - r * Math.sin(Math.PI * (1 - f))];
+      const arc = (f0, f1, color) => { const [x0, y0] = pt(f0, 60), [x1, y1] = pt(f1, 60);
+        return `<path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} A 60 60 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round"></path>`; };
+      function gauge(psi) {
+        const [nx, ny] = pt(frac(psi), 50);
+        return `<svg viewBox="0 0 160 92" class="w-40 h-24" role="img" aria-label="Drift score ${psi.toFixed(2)}">
+          ${arc(0.02, 0.31, "#12A150")}${arc(0.35, 0.53, "#F5A524")}${arc(0.57, 0.98, "#E5484D")}
+          <line x1="80" y1="80" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#111814" stroke-width="2.5" stroke-linecap="round"></line>
+          <circle cx="80" cy="80" r="5" fill="#111814"></circle></svg>`;
+      }
+      function renderDrift(D, sha) {
+        const post = D.post_deployment;
+        const rows = post ? post.rows.map((r) => ({ ...r, model_mae: r.mae_after })) : D.drift.batches;
+        if (post) $("drift-sub").textContent = `We fed the live model (${post.model_sha256.slice(0, 8)}) traffic it had never seen.`;
+        $("drift-cards").innerHTML = BATCHES.map(([id, title]) => {
+          const b = rows.find((r) => r.batch === id);
+          if (!b) return "";
+          const [label, pill, icon, iconColor, lamp] = ACTION[b.action] || ACTION["MONITOR CLOSELY"];
+          const lamps = ["bg-signal-red", "bg-signal-amber", "bg-signal-green"].map((c, i) => `<span class="w-2 h-2 rounded-full ${i === lamp ? c : "bg-mist"}"></span>`).join("");
+          const why = `Worst feature: ${b.worst_feature}. Data drift ${b.data_drift_level}, accuracy ${b.performance_drift_level}.`;
+          return `<article class="bg-surface rounded-card p-card-pad card-shadow flex flex-col justify-between gap-4 hover:-translate-y-0.5 transition-transform duration-hover-lift ease-hover-lift">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-title text-body-md font-semibold text-ink">${esc(title)}</h3>
+              <div class="flex flex-col gap-1 bg-canvas p-1.5 rounded-full shrink-0" aria-hidden="true">${lamps}</div>
+            </div>
+            <div class="flex flex-col items-center tip" tabindex="0" data-tip="${esc(why)}">
+              ${gauge(b.worst_psi)}
+              <div class="text-center -mt-1">
+                <div class="font-display text-display-lg text-ink tabular-nums">${b.worst_psi.toFixed(2)}</div>
+                <div class="font-body text-body-sm text-slate tabular-nums">drift score · error ${m3(b.model_mae)}</div>
+              </div>
+            </div>
+            <span class="inline-flex items-center justify-center gap-1.5 rounded-full ${pill} px-3 py-1.5 font-body text-label-md font-semibold">${svg(icon, "w-3.5 h-3.5 " + iconColor)} ${esc(label)}</span>
+          </article>`;
+        }).join("");
+      }
+
+      // ---------------------------------------------------------------- v1 vs v2 chart
+      const SHORT = { "Original test (normal demand)": "Normal", "Surge test seeds (123, 31415)": "Surge test",
+        "Unseen surge 600 (seeds 777, 888)": "Unseen rush", "Unseen surge 720 (seeds 777, 888)": "Unseen extreme rush" };
+      function renderChart(D) {
+        const R = D.retraining;
+        if (!R || !R.rows.length) return;
+        const max = Math.max(...R.rows.flatMap((r) => [...r.mae, r.persistence])) * 1.12;
+        const h = (v) => (v / max * 100).toFixed(1) + "%";
+        const best = R.rows.reduce((a, r) => (r.mae[1] / r.mae[0] < a.mae[1] / a.mae[0] ? r : a));
+        const drop = 1 - best.mae[1] / best.mae[0];
+        $("chart-badge").innerHTML = `${svg("down", "w-4 h-4 text-signal-green")} ${Math.round(drop * 100)} % less error on ${esc((SHORT[best.label] || best.label).toLowerCase())}`;
+        $("bar-chart").innerHTML = R.rows.map((r) => {
+          const label = SHORT[r.label] || r.label;
+          const change = r.mae[1] / r.mae[0] - 1;
+          const tip = r === best ? `<div class="absolute -top-7 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-full bg-ink text-on-ink px-3 py-1 font-mono text-mono-sm tabular-nums card-shadow">v2 ${r.mae[1].toFixed(3)} m · ${pct(change)}</div>` : "";
+          const detail = `${label}: v1 ${m3(r.mae[0])}, v2 ${m3(r.mae[1])}, baseline ${m3(r.persistence)}`;
+          return `<div class="flex flex-col items-center gap-3 min-w-0 tip" tabindex="0" data-tip="${esc(detail)}">
+            <div class="relative w-full h-56 flex items-end justify-center gap-1.5 sm:gap-2.5">${tip}
+              <div class="absolute inset-x-0 sm:inset-x-2 border-t-2 border-dashed border-baseline-orange z-10" style="bottom:${h(r.persistence)}"></div>
+              <div class="w-6 sm:w-9 h-full rounded-full bg-hatch-mist flex items-end p-0.5"><div class="w-full rounded-full bg-model-blue-light" style="height:${h(r.mae[0])}"></div></div>
+              <div class="w-6 sm:w-9 h-full rounded-full bg-hatch-mist flex items-end p-0.5"><div class="w-full rounded-full bg-model-blue" style="height:${h(r.mae[1])}"></div></div>
+            </div>
+            <div class="text-center">
+              <div class="font-body text-label-md sm:text-body-sm text-ink">${esc(label)}</div>
+              <div class="font-mono text-mono-sm text-slate tabular-nums">${r.mae[1].toFixed(3)} m</div>
+            </div>
+          </div>`;
+        }).join("");
+      }
+
+      // ---------------------------------------------------------------- ring
+      function renderRing(D) {
+        const q = D.queue_distribution;
+        if (!q) return;
+        const C = 2 * Math.PI * 80;
+        const seg = (start, share, color) => `<circle cx="100" cy="100" r="80" fill="none" stroke="${color}" stroke-width="18"
+          stroke-dasharray="${(C * share).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-C * start).toFixed(2)}" transform="rotate(-90 100 100)"></circle>`;
+        const none = q.no_queue_pct / 100, short = q.short_queue_pct / 100, long = q.long_queue_pct / 100;
+        $("ring-svg").innerHTML = `<circle cx="100" cy="100" r="80" fill="none" stroke="#E6E9E4" stroke-width="18"></circle>
+          ${seg(0, none, "#12A150")}${seg(none, short, "#2F6BFF")}${seg(none + short, long, "#FF8A3D")}
+          <circle cx="100" cy="100" r="80" fill="none" stroke="#FFFFFF" stroke-width="20" stroke-dasharray="2 11.96" transform="rotate(-90 100 100)"></circle>`;
+        $("ring-svg").setAttribute("aria-label", `${q.no_queue_pct}% of ${q.rows.toLocaleString("en-US")} test rows have no queue 60 seconds later`);
+        $("ring-value").textContent = q.no_queue_pct.toFixed(1) + " %";
+        $("ring-none").textContent = q.no_queue_pct.toFixed(1) + " %";
+        $("ring-short").textContent = q.short_queue_pct.toFixed(1) + " %";
+        $("ring-long").textContent = q.long_queue_pct.toFixed(1) + " %";
+      }
+
+      // ---------------------------------------------------------------- lineage
+      const STAGE = {
+        rejected: [`${svg("x", "w-3.5 h-3.5 text-signal-red")} Rejected`, "bg-signal-red-container text-on-signal-red-container"],
+        superseded: [`${svg("clock", "w-3.5 h-3.5")} Superseded`, "bg-mist text-slate"],
+        archived: [`${svg("archive", "w-3.5 h-3.5")} Archived`, "bg-mist text-slate"],
+        approved: [`${svg("check", "w-3.5 h-3.5 text-signal-green")} Approved`, "bg-signal-green-container text-on-signal-green-container"],
+        production: [`${svg("check", "w-3.5 h-3.5 text-signal-green")} Production`, "bg-signal-green-container text-on-signal-green-container"],
+      };
+      const TITLE = (name) => name.replace("single ", "").replace(/hurdle \((.*)\)/, "$1").replace("drift-retrained", "Drift-retrained");
+      function renderLineage(D, sha) {
+        $("lineage-count").textContent = `${D.versions.length} REGISTRY VERSIONS`;
+        const line = '<div class="hidden md:block absolute top-1/2 left-8 right-8 h-0.5 bg-mist -translate-y-1/2 z-0" aria-hidden="true"></div>';
+        $("lineage").innerHTML = line + D.versions.map((v) => {
+          const prod = v.stage === "production";
+          const [label, cls] = STAGE[v.stage] || STAGE.superseded;
+          const chips = [`<span class="inline-flex items-center gap-1 rounded-full ${cls} px-2.5 py-1 font-body text-label-md font-semibold">${label}</span>`];
+          if (v.rollback_target) chips.push('<span class="inline-flex items-center rounded-full border border-slate/30 text-ink px-2.5 py-1 font-body text-label-md font-medium">Rollback target</span>');
+          if (sha && v.sha256 === sha) chips.push('<span class="inline-flex items-center gap-1.5 rounded-full bg-deep-green text-on-deep-green px-2.5 py-1 font-body text-label-md font-semibold"><span class="w-2 h-2 rounded-full bg-pale-green pulse-dot" aria-hidden="true"></span>Serving now</span>');
+          // Test errors are not shown here: each version was tested on a different test set.
+          const mae = String(v.date || "").split(" (")[0];
+          return `<div class="relative z-10 ${prod ? "bg-pale-green/50 ring-2 ring-signal-green/40 p-6 md:scale-[1.03] card-shadow" : "bg-canvas p-5"} rounded-lg flex flex-col gap-3 tip" tabindex="0" data-tip="${esc(v.reason)}">
+            <div>
+              <div class="font-title text-title-lg text-ink">${esc(TITLE(v.name))}</div>
+              <span class="font-mono text-mono-sm uppercase ${prod ? "text-on-pale-green" : "text-slate"}">${esc(v.sha256.slice(0, 8))}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${chips.join("")}</div>
+            <span class="font-body text-label-md text-slate tabular-nums">${esc(mae)}</span>
+          </div>`;
+        }).join("");
+      }
+
+      // ---------------------------------------------------------------- CI (live from GitHub)
+      function ago(iso) {
+        const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+        return s < 3600 ? Math.round(s / 60) + "m" : s < 86400 ? Math.round(s / 3600) + "h" : Math.round(s / 86400) + "d";
+      }
+      async function renderCI() {
+        try {
+          const d = await getJSON(`https://api.github.com/repos/${REPO}/actions/runs?per_page=100`);
+          const runs = d.workflow_runs;
+          const done = runs.filter((r) => r.status === "completed");
+          const failed = done.filter((r) => r.conclusion !== "success" && r.conclusion !== "skipped").length;
+          const total = d.total_count;
+          $("ci-badge").className = "font-mono text-mono-sm uppercase px-2.5 py-0.5 rounded-full " +
+            (failed ? "bg-signal-red-container text-on-signal-red-container" : "bg-signal-green-container text-on-signal-green-container");
+          $("ci-badge").textContent = failed ? `${failed} FAILED ↗` : `${total} ALL GREEN ↗`;
+          $("kpi-ci").className = "inline-flex items-center gap-1.5 font-body text-body-sm " + (failed ? "text-on-signal-red-container" : "text-on-signal-green-container");
+          $("kpi-ci").innerHTML = failed ? `${svg("alert", "w-4 h-4 text-signal-red")} ${failed} of ${total} CI runs failed` : `${svg("check", "w-4 h-4 text-signal-green")} ${total} CI runs · all green`;
+          $("ci-list").innerHTML = runs.slice(0, 5).map((r) => {
+            const ok = r.conclusion === "success", running = r.status !== "completed";
+            const dot = running ? ["bg-signal-amber-container text-signal-amber", "clock"] : ok ? ["bg-signal-green-container text-signal-green", "check"] : ["bg-signal-red-container text-signal-red", "x"];
+            const title = (r.event === "workflow_dispatch" ? "Deploy run" : r.display_title || r.name);
+            return `<li class="py-2.5 flex items-center justify-between gap-2">
+              <a href="${esc(r.html_url)}" target="_blank" rel="noopener" class="flex items-center gap-2.5 min-w-0 hover:underline">
+                <span class="w-5 h-5 rounded-full ${dot[0]} flex items-center justify-center shrink-0">${svg(dot[1], "w-3 h-3")}</span>
+                <span class="font-body text-body-sm text-ink truncate">${esc(title)}</span>
+              </a>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-mono text-mono-sm bg-canvas text-slate px-2 py-0.5 rounded-full uppercase max-w-[96px] truncate">${esc(r.head_branch.replace(/^phase\d-/, ""))}</span>
+                <span class="font-body text-label-md text-slate tabular-nums w-7 text-right">${ago(r.created_at)}</span>
+              </div>
+            </li>`;
+          }).join("");
+        } catch (e) {
+          $("kpi-ci").textContent = "CI status: open GitHub";
+          $("ci-list").innerHTML = `<li class="py-2.5 font-body text-body-sm text-slate">GitHub is not reachable from this browser. <a class="underline" href="https://github.com/${REPO}/actions" target="_blank" rel="noopener">Open Actions</a></li>`;
+        }
+      }
+
+      // ---------------------------------------------------------------- live system (/metrics)
+      async function renderMetrics() {
+        try {
+          const text = await (await fetch("/metrics", { cache: "no-store" })).text();
+          const val = (name) => { const line = text.split("\n").find((l) => l.startsWith(name)); return line ? Number(line.split(" ").pop()) : null; };
+          $("sys-predictions").textContent = (val("queue_predictions_total") ?? 0).toLocaleString("en-US");
+          $("sys-feedback").textContent = (val("queue_feedback_total") ?? 0).toLocaleString("en-US");
+          const buckets = text.split("\n").filter((l) => l.startsWith('queue_api_request_duration_seconds_bucket{le=') || (l.startsWith("queue_api_request_duration_seconds_bucket") && l.includes('path="/api/v1/predict"')))
+            .map((l) => [Number((l.match(/le="([^"]+)"/) || [])[1]), Number(l.split(" ").pop())]).filter(([le]) => isFinite(le));
+          const count = val('queue_api_request_duration_seconds_count{path="/api/v1/predict"}');
+          const median = count ? (buckets.find(([, c]) => c >= count / 2) || [null])[0] : null;
+          $("sys-latency").textContent = median != null ? `≤ ${Math.round(median * 1000)} ms` : "–";
+        } catch (e) { /* metrics are optional on this page */ }
+      }
+
+      // ---------------------------------------------------------------- boot
+      (async () => {
+        readouts();
+        let model = null;
+        try { await getJSON("/api/v1/health"); model = await getJSON("/api/v1/model-info"); } catch (e) { /* shown below */ }
+        let D;
+        try { D = await getJSON("/api/v1/dashboard-data"); }
+        catch (e) { $("drift-sub").textContent = "Dashboard data could not be loaded: " + e.message; return; }
+        const prod = D.versions.find((v) => v.stage === "production");
+        const sha = (model && model.model_sha256) || null;
+        const version = (D.versions.find((v) => v.sha256 === sha) || prod).name.split(" ")[0];
+        setLive(!!model, model ? `LIVE · ${version} · ${sha.slice(0, 8)}` : "API OFFLINE");
+        renderOverview(D, model);
+        renderDrift(D, sha);
+        renderChart(D);
+        renderRing(D);
+        renderLineage(D, sha);
+        $("data-stamp").textContent = "Data snapshot " + D.generated_utc;
+        if (model) predict(); else $("pred-caption").textContent = "The model is not loaded on this server.";
+        renderCI();
+        renderMetrics();
+        setInterval(renderMetrics, 15000);
+      })();
+    })();
+  </script>
+
+
+</body></html>

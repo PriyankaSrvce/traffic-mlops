@@ -206,6 +206,12 @@ def create_app(model_path:Path|None=None,metadata_path:Path|None=None)->FastAPI:
         page=DASHBOARD_DIR/"index.html"
         if not page.is_file():raise HTTPException(status_code=404,detail="Dashboard is not packaged")
         return FileResponse(page,media_type="text/html",headers={"Cache-Control":"no-cache"})
+    @app.get("/dashboard/classic",include_in_schema=False)
+    def dashboard_classic():
+        """The earlier text-and-table dashboard, kept as a detailed view."""
+        page=DASHBOARD_DIR/"classic.html"
+        if not page.is_file():raise HTTPException(status_code=404,detail="Dashboard is not packaged")
+        return FileResponse(page,media_type="text/html",headers={"Cache-Control":"no-cache"})
     @app.get("/api/v1/dashboard-data")
     def dashboard_data():
         """Versioned Phase 3 snapshot (pipeline, drift, versions, governance) shown on /dashboard."""

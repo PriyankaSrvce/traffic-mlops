@@ -128,3 +128,17 @@ def test_feedback_updates_live_error_counters_for_model_and_baseline(client, api
 def test_feedback_rejects_negative_queue_values(client):
     body = {"lane_id": "x", "predicted_queue_length_m": 1.0, "actual_queue_length_m": -2.0, "queue_length_m_at_prediction": 0.0}
     assert client.post("/api/v1/feedback", json=body).status_code == 422
+
+
+def test_dashboard_and_detailed_view_are_served(client):
+    page = client.get("/dashboard")
+    assert page.status_code == 200 and "/api/v1/dashboard-data" in page.text
+    assert client.get("/dashboard/classic").status_code == 200
+
+
+def test_dashboard_page_has_no_hard_coded_demo_numbers():
+    from src.api.app import DASHBOARD_DIR
+    page = (DASHBOARD_DIR / "index.html").read_text(encoding="utf-8")
+    # Values a design tool invented must never be shown as real; every figure comes from the API.
+    for invented in ("14,820", "3,412", "Docker image scan", "Evidently drift suite"):
+        assert invented not in page

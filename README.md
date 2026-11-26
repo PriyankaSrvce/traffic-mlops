@@ -28,7 +28,7 @@ The latest local verification record is [`reports/phase2_verification_20261111.m
 - **Evidently:** per-batch drift reports (`sumo/bengaluru_osm/evidently_drift_report.py`), served at `/reports/evidently/<batch>_occupied_lanes` and linked from the dashboard. They agree with the PSI detector.
 - **Logging and metrics:** the API logs every prediction (Python `logging`) and exposes Prometheus metrics at `/metrics`. `monitoring/docker-compose.yml` starts the API, Prometheus and a provisioned Grafana dashboard; `scripts/replay_production_traffic.py` replays simulated production traffic (normal → surge → sensor fault) with ground-truth feedback.
 - **Retraining trigger:** `scripts/retraining_trigger.py` turns a performance-drift alert into an automatic Metaflow run and writes the decision to `reports/phase3_drift/retraining_request.json`.
-- **Tests:** `python -m pytest tests` (60 tests). **Final report:** [`docs/FINAL_REPORT.md`](docs/FINAL_REPORT.md).
+- **Tests:** `python -m pytest tests` (68 tests). **Final report:** [`docs/FINAL_REPORT.md`](docs/FINAL_REPORT.md).
 
 ## Architecture and important files
 

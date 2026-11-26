@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-11-17T01:55:33+00:00",
+  "generated_utc": "2026-11-26T08:14:03+00:00",
   "performance": {
     "test_mae": 0.0557631814330094,
     "persistence_test_mae": 0.0721,
@@ -8,7 +8,7 @@
     "runs": 30
   },
   "quality": {
-    "tests": 62
+    "tests": 68
   },
   "pipeline": [
     {
@@ -289,7 +289,11 @@
         "skill_before": 0.79309017589672,
         "skill_after": 0.7594645752216368,
         "mae_change_vs_approved": -0.055448683397080756,
-        "action": "NO ACTION"
+        "action": "NO ACTION",
+        "worst_feature": "queue_length_m [occupied lanes]",
+        "worst_psi": 0.021895095761123667,
+        "data_drift_level": "OK",
+        "performance_drift_level": "OK"
       },
       {
         "batch": "normal_validation",
@@ -300,7 +304,11 @@
         "skill_before": 0.6792343122399382,
         "skill_after": 0.6783358848807829,
         "mae_change_vs_approved": -0.08142046638441225,
-        "action": "NO ACTION"
+        "action": "NO ACTION",
+        "worst_feature": "queue_length_m_t_plus_60s [occupied lanes]",
+        "worst_psi": 0.06956818138719888,
+        "data_drift_level": "OK",
+        "performance_drift_level": "OK"
       },
       {
         "batch": "surge_600",
@@ -311,7 +319,11 @@
         "skill_before": 0.8839449921769138,
         "skill_after": 0.7642521384376061,
         "mae_change_vs_approved": 0.3595825520632989,
-        "action": "RETRAINING RECOMMENDED"
+        "action": "RETRAINING RECOMMENDED",
+        "worst_feature": "vehicle_count [occupied lanes]",
+        "worst_psi": 0.11203638324959297,
+        "data_drift_level": "WATCH",
+        "performance_drift_level": "ALERT"
       },
       {
         "batch": "surge_720",
@@ -322,7 +334,11 @@
         "skill_before": 0.7605882459264977,
         "skill_after": 0.7527092608917096,
         "mae_change_vs_approved": 0.3643001665020611,
-        "action": "RETRAINING RECOMMENDED"
+        "action": "RETRAINING RECOMMENDED",
+        "worst_feature": "queue_length_m [occupied lanes]",
+        "worst_psi": 0.14514579249136506,
+        "data_drift_level": "WATCH",
+        "performance_drift_level": "ALERT"
       },
       {
         "batch": "sensor_fault_kmh",
@@ -333,9 +349,26 @@
         "skill_before": 0.8020565127030583,
         "skill_after": 0.7778731772537637,
         "mae_change_vs_approved": -0.032553778415909784,
-        "action": "INVESTIGATE DATA PIPELINE"
+        "action": "INVESTIGATE DATA PIPELINE",
+        "worst_feature": "mean_speed_mps [occupied lanes]",
+        "worst_psi": 0.763139706166071,
+        "data_drift_level": "ALERT",
+        "performance_drift_level": "OK"
       }
     ]
+  },
+  "queue_distribution": {
+    "rows": 192432,
+    "no_queue_pct": 97.37,
+    "short_queue_pct": 1.61,
+    "long_queue_pct": 1.02,
+    "source": "queue_training_labels_v2.csv",
+    "source_sha256": "177130ea8b0622fd0575d9b2cb3a4c899a522a6e4fb3f02242defefb82fd93c4",
+    "test_seeds": [
+      123,
+      31415
+    ],
+    "short_queue_max_m": 10.0
   },
   "versions": [
     {

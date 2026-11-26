@@ -101,6 +101,7 @@ def main() -> None:
     ap.add_argument("--evidently", type=Path, default=ROOT / "reports/phase3_drift/evidently_summary.json")
     ap.add_argument("--trigger", type=Path, default=ROOT / "reports/phase3_drift/retraining_request.json")
     ap.add_argument("--post-report", type=Path, default=ROOT / "reports/phase3_drift/drift_report_post_v2.json")
+    ap.add_argument("--queue-distribution", type=Path, default=ROOT / "reports/phase3_drift/queue_distribution.json")
     ap.add_argument("--tests", type=int, required=True, help="number of unit tests in the last verified run")
     ap.add_argument("--output", type=Path, default=ROOT / "src/api/dashboard/dashboard_data.json")
     a = ap.parse_args()
@@ -156,7 +157,9 @@ def main() -> None:
                      "persistence_mae": b["persistence_metrics"]["mae_m"],
                      "skill_before": before[b["batch"]]["model_metrics"]["mae_m"] / before[b["batch"]]["persistence_metrics"]["mae_m"],
                      "skill_after": b["model_metrics"]["mae_m"] / b["persistence_metrics"]["mae_m"],
-                     "mae_change_vs_approved": b["mae_change_vs_approved"], "action": b["action"]}
+                     "mae_change_vs_approved": b["mae_change_vs_approved"], "action": b["action"],
+                     "worst_feature": b["worst_feature"], "worst_psi": b["feature_psi"][b["worst_feature"]],
+                     "data_drift_level": b["data_drift_level"], "performance_drift_level": b["performance_drift_level"]}
                     for b in after["batches"] if b["batch"] in before]}
 
     data = {
@@ -169,6 +172,7 @@ def main() -> None:
         "drift": {"policy": drift["policy"], "approved_test_mae_m": drift["approved_test_mae_m"],
                   "model_sha256": drift["model_sha256"], "generated_utc": drift["generated_utc"], "batches": batches},
         "evidently": evidently, "retraining_trigger": trigger, "post_deployment": post,
+        "queue_distribution": json.loads(a.queue_distribution.read_text(encoding="utf-8")) if a.queue_distribution.exists() else None,
         "versions": registry["versions"], "retraining": retraining, "governance": GOVERNANCE,
         "sample_request": SAMPLE_REQUEST,
         "links": {"repo": f"https://github.com/{REPO}", "repo_slug": REPO,
