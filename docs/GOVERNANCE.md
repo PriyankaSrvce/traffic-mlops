@@ -33,7 +33,8 @@ behaviour. Three facts make governance essential rather than optional:
 |---|---|---|
 | **Data owner** | SUMO scenarios, demand assumptions, dataset validation, DVC data versions | New dataset versions |
 | **Model owner** | Training code, Metaflow flow, evaluation, model card | Candidate models (via the quality gate) |
-| **Reviewer** (another team member) | Code review of every pull request | Merging to `main` |
+| **Reviewer** 
+| Code review of every pull request | Merging to `main` |
 | **Release approver** | Deployment to Render, changing the pinned model SHA-256 | Production deployment and rollback |
 | **Monitoring owner** | Runs drift checks, raises alerts, opens retraining requests | Retraining requests |
 
